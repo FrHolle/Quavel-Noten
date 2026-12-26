@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "sheetfinder.h"
 
 #include <algorithm>
@@ -11,6 +13,8 @@
 #include <QRegularExpression>
 #include <QSet>
 
+#include "namematch.h"
+
 namespace {
 
 const QStringList kImageSuffixes{QStringLiteral("png"), QStringLiteral("jpg"), QStringLiteral("jpeg"), QStringLiteral("webp"), QStringLiteral("tif"), QStringLiteral("tiff"), QStringLiteral("bmp"), QStringLiteral("gif")};
@@ -23,14 +27,18 @@ QString Normalized(QString name) {
   return name.normalized(QString::NormalizationForm_C).replace(QLatin1Char('_'), QLatin1Char(' ')).simplified().toCaseFolded();
 }
 
+const QRegularExpression &TrackNumber() {
+  static const QRegularExpression kTrackNumber(QStringLiteral("^\\d{1,3}[\\s._-]+"));
+  return kTrackNumber;
+}
+
 QSet<QString> SongNames(const SheetQuery &query) {
 
   QSet<QString> names;
   if (!query.song_path.isEmpty()) {
     const QString base = QFileInfo(query.song_path).completeBaseName();
     names << Normalized(base);
-    static const QRegularExpression kTrackNumber(QStringLiteral("^\\d{1,3}[\\s._-]+"));
-    names << Normalized(QString(base).remove(kTrackNumber));
+    names << Normalized(QString(base).remove(TrackNumber()));
   }
   if (!query.title.isEmpty()) {
     names << Normalized(query.title);
@@ -39,6 +47,12 @@ QSet<QString> SongNames(const SheetQuery &query) {
   names.remove(QString());
   return names;
 
+}
+
+// Ungefährer Vergleich mit dem Titel, bei Liedern ohne Titel mit dem Dateinamen.
+NameMatcher Matcher(const SheetQuery &query) {
+  if (!query.title.isEmpty()) return NameMatcher(query.title, query.artist);
+  return NameMatcher(QFileInfo(query.song_path).completeBaseName().remove(TrackNumber()), query.artist);
 }
 
 void SortNaturally(QStringList &files) {
@@ -82,12 +96,52 @@ QList<Sheet> Match(QStringList files, const QSet<QString> &names, const bool ima
 
 }
 
-QStringList Files(const QString &dir, const QDirIterator::IteratorFlags flags) {
+// Schutz vor versehentlich gewählten Riesenordnern
+constexpr int kMaxFiles = 200000;
+
+QStringList Files(const QString &dir, const QDirIterator::IteratorFlags flags, const std::function<bool()> &canceled) {
 
   QStringList files;
+  int count = 0;
   QDirIterator it(dir, QDir::Files | QDir::Readable, flags);
-  while (it.hasNext()) files << it.next();
+  while (it.hasNext() && ++count <= kMaxFiles && !(canceled && canceled())) {
+    const QString file = it.next();
+    if (IsPdf(file) || IsImage(file) || kExternalSuffixes.contains(Suffix(file))) files << file;
+  }
   return files;
+
+}
+
+// Wie Match(), aber mit ungefähren Namen. Die besten Vorschläge stehen vorn.
+QList<Sheet> Suggest(QStringList files, const NameMatcher &matcher, const bool images) {
+
+  static const QRegularExpression kPage(QStringLiteral("^(.+)[-_]\\d{1,3}$"));
+  SortNaturally(files);
+
+  QList<std::pair<int, Sheet>> scored;
+  QHash<QString, qsizetype> page_groups;
+  for (const QString &file : std::as_const(files)) {
+    const bool image = IsImage(file);
+    if (image ? !images : !IsPdf(file) && !kExternalSuffixes.contains(Suffix(file))) continue;
+    const QString base = QFileInfo(file).completeBaseName();
+    const QRegularExpressionMatch match = image ? kPage.match(base) : QRegularExpressionMatch();
+    const int page_score = match.hasMatch() ? matcher.Score(match.captured(1)) : 0;
+    if (page_score > 0) {
+      const QString group = QFileInfo(file).absolutePath() + QLatin1Char('/') + match.captured(1) + QLatin1Char('.') + Suffix(file);
+      if (page_groups.contains(group)) {
+        scored[page_groups.value(group)].second.files << file;
+        continue;
+      }
+      page_groups.insert(group, scored.count());
+    }
+    const int score = page_score > 0 ? page_score : matcher.Score(base);
+    if (score > 0) scored << std::pair<int, Sheet>{score, Sheet{{file}, true}};
+  }
+  std::stable_sort(scored.begin(), scored.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+
+  QList<Sheet> result;
+  for (const auto &entry : std::as_const(scored)) result << entry.second;
+  return result;
 
 }
 
@@ -110,7 +164,7 @@ QStringList SheetPatterns() {
 
 }
 
-QList<Sheet> FindSheets(const SheetQuery &query) {
+QList<Sheet> FindSheets(const SheetQuery &query, const std::function<bool()> &canceled) {
 
   QList<Sheet> result;
 
@@ -126,20 +180,36 @@ QList<Sheet> FindSheets(const SheetQuery &query) {
   if (!images.files.isEmpty()) result.prepend(images);
 
   const QSet<QString> names = SongNames(query);
+  const NameMatcher matcher = Matcher(query);
   QList<Sheet> found;
+  QList<Sheet> suggested;
+  const auto search = [&](const QStringList &files, const bool images) {
+    if (canceled && canceled()) return;
+    found << Match(files, names, images);
+    suggested << Suggest(files, matcher, images);
+  };
   if (!query.song_path.isEmpty()) {
     const QDir dir = QFileInfo(query.song_path).absoluteDir();
     // Bilder direkt neben dem Lied sind meist Cover.
-    found << Match(Files(dir.absolutePath(), QDirIterator::NoIteratorFlags), names, false);
-    found << Match(Files(dir.absoluteFilePath(QStringLiteral("Noten")), QDirIterator::NoIteratorFlags), names, true);
+    search(Files(dir.absolutePath(), QDirIterator::NoIteratorFlags, canceled), false);
+    search(Files(dir.absoluteFilePath(QStringLiteral("Noten")), QDirIterator::NoIteratorFlags, canceled), true);
   }
   if (!query.sheet_dir.isEmpty()) {
-    found << Match(Files(query.sheet_dir, QDirIterator::Subdirectories), names, true);
+    search(Files(query.sheet_dir, QDirIterator::Subdirectories, canceled), true);
   }
 
+  if (canceled && canceled()) return {};
+
   std::stable_sort(found.begin(), found.end(), [](const Sheet &a, const Sheet &b) { return Rank(a) < Rank(b); });
-  for (const Sheet &sheet : std::as_const(found)) {
-    if (!result.contains(sheet)) result << sheet;
+  QSet<QString> known;
+  for (const Sheet &sheet : std::as_const(result)) known.unite(QSet<QString>(sheet.files.begin(), sheet.files.end()));
+  constexpr int kMaxSuggestions = 5;
+  int suggestions = 0;
+  for (const Sheet &sheet : found + suggested) {
+    if (std::all_of(sheet.files.begin(), sheet.files.end(), [&known](const QString &file) { return known.contains(file); })) continue;
+    if (sheet.suggested && ++suggestions > kMaxSuggestions) break;
+    known.unite(QSet<QString>(sheet.files.begin(), sheet.files.end()));
+    result << sheet;
   }
   return result;
 

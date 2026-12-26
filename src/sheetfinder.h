@@ -1,4 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #pragma once
+
+#include <functional>
 
 #include <QList>
 #include <QString>
@@ -7,7 +11,8 @@
 // Ein Notenblatt: eine Datei oder mehrere Bilder, die zusammen die Seiten ergeben.
 struct Sheet {
   QStringList files;
-  bool operator==(const Sheet &other) const { return files == other.files; }
+  bool suggested = false;  // Name passt nur ungefähr
+  bool operator==(const Sheet &other) const { return files == other.files && suggested == other.suggested; }
 };
 
 struct SheetQuery {
@@ -18,8 +23,10 @@ struct SheetQuery {
   QStringList assigned;  // Von Hand zugeordnete Dateien, stehen immer vorn
 };
 
+// Reihenfolge: Zuordnungen, genaue Treffer, Vorschläge.
 // Kann bei großen oder entfernten Ordnern dauern und gehört deshalb nicht in den GUI-Thread.
-QList<Sheet> FindSheets(const SheetQuery &query);
+// Gibt canceled true zurück, endet die Suche vorzeitig ohne Ergebnis.
+QList<Sheet> FindSheets(const SheetQuery &query, const std::function<bool()> &canceled = {});
 
 bool IsPdf(const QString &path);
 bool IsImage(const QString &path);

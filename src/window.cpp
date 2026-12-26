@@ -1,6 +1,9 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "window.h"
 
 #include <QAction>
+#include <QApplication>
 #include <QComboBox>
 #include <QCryptographicHash>
 #include <QDesktopServices>
@@ -9,17 +12,21 @@
 #include <QFileInfo>
 #include <QLabel>
 #include <QMenu>
+#include <QMessageBox>
+#include <QPromise>
 #include <QToolBar>
 #include <QToolButton>
 #include <QUrl>
 #include <QtConcurrent>
 
 #include "sheetview.h"
+#include "theme.h"
 
 namespace {
 
 constexpr int kRewindSeconds = 5;
 const QString kSheetDirKey = QStringLiteral("sheet_dir");
+const QString kDarkPagesKey = QStringLiteral("dark_pages");
 
 // Als Prüfsumme, weil Adressen gestreamter Lieder Zugangsdaten enthalten können.
 QString AssignmentKey(const QUrl &song) {
@@ -28,7 +35,7 @@ QString AssignmentKey(const QUrl &song) {
 
 }  // namespace
 
-Window::Window(QWidget *parent)
+Window::Window(Theme *theme, QWidget *parent)
     : QMainWindow(parent),
       settings_(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("quavel-noten"), QStringLiteral("quavel-noten")),
       player_(new PlayerClient(this)),
@@ -55,6 +62,18 @@ Window::Window(QWidget *parent)
   menu->addAction(tr("Notenordner wählen …"), this, &Window::ChooseSheetDir);
   forget_dir_ = menu->addAction(tr("Notenordner nicht mehr verwenden"), this, [this]() { SetSheetDir(QString()); });
   forget_dir_->setEnabled(!sheet_dir().isEmpty());
+  menu->addSeparator();
+  if (theme) menu->addMenu(theme->CreateMenu(menu));
+  QAction *dark_pages = menu->addAction(tr("Dunkle Notenblätter"));
+  dark_pages->setCheckable(true);
+  dark_pages->setChecked(settings_.value(kDarkPagesKey, false).toBool());
+  view_->SetDark(dark_pages->isChecked());
+  connect(dark_pages, &QAction::toggled, this, [this](const bool dark) {
+    settings_.setValue(kDarkPagesKey, dark);
+    view_->SetDark(dark);
+  });
+  menu->addSeparator();
+  menu->addAction(tr("Über Quavel Noten"), this, &Window::ShowAbout);
 
   QToolButton *menu_button = new QToolButton(this);
   menu_button->setText(tr("Noten"));
@@ -80,6 +99,19 @@ Window::Window(QWidget *parent)
   files_->setFocusPolicy(Qt::NoFocus);
   files_action_ = bar->addWidget(files_);
 
+  addToolBarBreak();
+  suggestion_ = addToolBar(tr("Vorschlag"));
+  suggestion_->setMovable(false);
+  suggestion_->setContextMenuPolicy(Qt::PreventContextMenu);
+  suggestion_label_ = new QLabel(this);
+  suggestion_label_->setTextFormat(Qt::PlainText);
+  accept_ = suggestion_->addAction(tr("Passt, fest zuordnen"), this, [this]() {
+    const int index = files_->currentIndex();
+    if (index >= 0 && index < sheets_.count()) Assign(track_.url, sheets_.at(index).files);
+  });
+  suggestion_->addWidget(suggestion_label_);
+  suggestion_->hide();
+
   connect(files_, &QComboBox::currentIndexChanged, this, &Window::SelectSheet);
   connect(&search_, &QFutureWatcher<QList<Sheet>>::finished, this, &Window::SearchFinished);
   connect(view_, &SheetView::PageChanged, this, [this](const int page, const int count) { page_label_->setText(count > 0 ? tr(" Seite %1 von %2 ").arg(page).arg(count) : QString()); });
@@ -101,6 +133,8 @@ Window::Window(QWidget *parent)
 
 }
 
+Window::~Window() { search_.cancel(); }
+
 QString Window::sheet_dir() const { return settings_.value(kSheetDirKey).toString(); }
 
 QStringList Window::Assigned(const QUrl &song) const { return settings_.value(AssignmentKey(song)).toStringList(); }
@@ -120,6 +154,7 @@ void Window::SetTrack(const Track &track) {
     files_->clear();
     files_action_->setVisible(false);
     open_external_->setEnabled(false);
+    suggestion_->hide();
     view_->ShowMessage(track.url.isEmpty() ? tr("Kein Lied ausgewählt.") : tr("Noten werden gesucht …"));
   }
   assign_->setEnabled(!track.url.isEmpty());
@@ -131,19 +166,23 @@ void Window::Search() {
 
   const QStringList assigned = track_.url.isEmpty() ? QStringList() : Assigned(track_.url);
   unassign_->setEnabled(!assigned.isEmpty());
+  // Eine überholte Suche endet gleich, statt neben der neuen weiterzulaufen.
+  search_.cancel();
   if (track_.url.isEmpty()) {
-    // Verwirft eine noch laufende Suche.
     search_.setFuture(QFuture<QList<Sheet>>());
     return;
   }
   const SheetQuery query{track_.url.isLocalFile() ? track_.url.toLocalFile() : QString(), track_.title, track_.artist, sheet_dir(), assigned};
-  search_.setFuture(QtConcurrent::run(FindSheets, query));
+  search_.setFuture(QtConcurrent::run([query](QPromise<QList<Sheet>> &promise) {
+    const QList<Sheet> sheets = FindSheets(query, [&promise]() { return promise.isCanceled(); });
+    promise.addResult(sheets);
+  }));
 
 }
 
 void Window::SearchFinished() {
 
-  if (track_.url.isEmpty() || search_.future().resultCount() == 0) return;
+  if (track_.url.isEmpty() || search_.isCanceled() || search_.future().resultCount() == 0) return;
 
   const QList<Sheet> sheets = search_.result();
   if (!sheets.isEmpty() && sheets == sheets_) return;
@@ -154,11 +193,13 @@ void Window::SearchFinished() {
     files_->clear();
     for (const Sheet &sheet : sheets) {
       const QString name = QFileInfo(sheet.files.constFirst()).fileName();
-      files_->addItem(sheet.files.count() > 1 ? tr("%1 (%2 Bilder)").arg(name).arg(sheet.files.count()) : name);
+      const QString text = sheet.files.count() > 1 ? tr("%1 (%2 Bilder)").arg(name, QString::number(sheet.files.count())) : name;
+      files_->addItem(sheet.suggested ? tr("Vorschlag: %1").arg(text) : text);
     }
   }
   files_action_->setVisible(sheets.count() > 1);
   open_external_->setEnabled(!sheets.isEmpty());
+  if (sheets.isEmpty()) suggestion_->hide();
 
   if (!sheets.isEmpty()) {
     SelectSheet(0);
@@ -176,8 +217,15 @@ void Window::SelectSheet(const int index) {
 
   if (index < 0 || index >= sheets_.count()) return;
   const QStringList &files = sheets_.at(index).files;
+  const QString name = QFileInfo(files.constFirst()).fileName();
+  // Ein zu langer Text verschwände ganz aus der Leiste.
+  suggestion_label_->setText(tr(" Vorschlag, der Name passt nur ungefähr: %1").arg(suggestion_label_->fontMetrics().elidedText(name, Qt::ElideMiddle, 300)));
+  suggestion_label_->setToolTip(QStringLiteral("<qt>%1</qt>").arg(name.toHtmlEscaped()));
+  suggestion_->setVisible(sheets_.at(index).suggested);
+  // Beim Zuordnen des gezeigten Vorschlags bleibt die Seite stehen.
+  if (view_->files() == files) return;
   if (IsPdf(files.constFirst()) || IsImage(files.constFirst())) view_->Open(files);
-  else view_->ShowMessage(tr("„%1“ kann hier nicht angezeigt werden.\nMit „Noten“ → „Extern öffnen“ startet das passende Programm.").arg(QFileInfo(files.constFirst()).fileName()));
+  else view_->ShowMessage(tr("„%1“ kann hier nicht angezeigt werden.\nMit „Noten“ → „Extern öffnen“ startet das passende Programm.").arg(name));
 
 }
 
@@ -216,5 +264,16 @@ void Window::ChooseSheetDir() {
 
   const QString dir = QFileDialog::getExistingDirectory(this, tr("Notenordner wählen"), sheet_dir().isEmpty() ? QDir::homePath() : sheet_dir());
   if (!dir.isEmpty()) SetSheetDir(dir);
+
+}
+
+void Window::ShowAbout() {
+
+  QString text = tr("<h3>Quavel Noten %1</h3><p>Zeigt die Noten zum Lied, das gerade in Quavel läuft.</p>"
+                    "<p>Freie Software unter der <a href=\"https://www.gnu.org/licenses/gpl-3.0.html\">GNU General Public License</a>, Version 3 oder neuer, ohne jede Gewährleistung.</p>"
+                    "<p>Verwendet Qt und Poppler.</p>").arg(QApplication::applicationVersion());
+  const QString source = QStringLiteral(SOURCE_URL);
+  if (!source.isEmpty()) text += tr("<p>Quelltext: <a href=\"%1\">%1</a></p>").arg(source);
+  QMessageBox::about(this, tr("Über Quavel Noten"), text);
 
 }

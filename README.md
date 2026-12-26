@@ -1,4 +1,4 @@
-# Quavel Noten (Prototyp)
+# Quavel Noten
 
 Zeigt die Noten zum Lied, das gerade in Quavel läuft, und wechselt beim nächsten Lied mit.
 Eigenständiges Programm, verbunden über MPRIS2 (Linux). An Quavel selbst ist nichts zu ändern.
@@ -11,6 +11,15 @@ Eigenständiges Programm, verbunden über MPRIS2 (Linux). An Quavel selbst ist n
 - **Neben dem Lied:** im selben Ordner oder im Unterordner `Noten`.
 
 Automatisch gefunden werden Dateien, die wie die Musikdatei, wie der Titel oder „Interpret - Titel“ heißen.
+Diese genauen Treffer stehen immer vor den Vorschlägen.
+
+Passt ein Name nur ungefähr, zeigt das Programm die Datei als **Vorschlag** mit einer Leiste über den Noten.
+„Passt, fest zuordnen“ verknüpft sie dauerhaft mit dem Lied. An den Dateien selbst ändert sich nichts.
+Erlaubt sind Zusätze wie Interpret, Instrument, „Noten“, „Sheet Music“, Tonart, Datum oder `(1)`,
+Umlaute als ae/oe/ue und ein einzelner Tippfehler in längeren Wörtern.
+Steht etwas Unbekanntes im Namen oder weicht eine Nummer ab, gibt es in der Regel keinen Vorschlag.
+Kurze und allgemeine Titel wie „Intro“ werden nur zusammen mit dem Interpreten vorgeschlagen.
+
 Bilder mit angehängter Seitenzahl gehören zusammen: `Lied-1.png`, `Lied-2.png`.
 Bilder direkt neben dem Lied werden nicht automatisch gezeigt, weil das meist Cover sind.
 
@@ -23,6 +32,15 @@ Eine Zuordnung gilt für den Speicherort des Liedes. Wird es verschoben oder umb
 | WebP, TIFF | ja, mit den Qt-Bildformaten (`qt6-image-formats-plugins`) |
 | MusicXML, MuseScore, Guitar Pro, Text | nur extern öffnen |
 
+## Darstellung
+
+- **Design:** „Noten“ → „Design“ stellt auf Hell, Dunkel oder Automatisch. Automatisch folgt dem System.
+- **Dunkle Notenblätter:** „Noten“ → „Dunkle Notenblätter“ zeigt helle Noten auf dunklem Grund.
+  Farben bleiben erkennbar, Schatten und graues Papier von Scans und Fotos werden ausgeglichen.
+  Das betrifft nur die Anzeige, die Dateien bleiben unverändert.
+
+Sehr große oder extrem schmale Seiten werden verkleinert dargestellt.
+
 ## Tasten
 
 | Taste | Wirkung |
@@ -31,6 +49,10 @@ Eine Zuordnung gilt für den Speicherort des Liedes. Wird es verschoben oder umb
 | Leertaste | Abspielen, Pause |
 | Rücktaste | 5 Sekunden zurück |
 | F11 | Vollbild |
+
+## Anforderungen
+
+Linux auf x86_64 mit glibc 2.38 oder neuer für das AppImage.
 
 ## Bauen
 
@@ -41,3 +63,6 @@ Benötigt Qt 6.4 (Widgets, DBus, Concurrent), zur Laufzeit `poppler-utils`.
 ## Lizenz
 
 GPL-3.0-or-later, siehe `COPYING`.
+
+Das AppImage enthält unveränderte Bibliotheken und Programme Dritter, darunter Qt und Poppler.
+Ihre Lizenztexte liegen darin unter `usr/share/doc`. Auf Anfrage über die Issues dieses Repos gibt es den zugehörigen Quelltext.

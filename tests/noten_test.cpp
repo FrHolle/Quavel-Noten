@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include <QAction>
 #include <QComboBox>
 #include <QDBusConnection>
@@ -11,7 +13,9 @@
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QToolBar>
 
+#include "namematch.h"
 #include "sheetview.h"
 #include "sheetfinder.h"
 #include "window.h"
@@ -105,6 +109,13 @@ class NotenTest : public QObject {
     Png(QStringLiteral("Sammlung/Etüde 2.png"));
     Pdf(QStringLiteral("Sammlung/Test - Vier.pdf"), 1);
     Pdf(QStringLiteral("Sammlung/Ganz anders.pdf"), 2);
+    // Nur ungefähr passende Namen
+    Pdf(QStringLiteral("Sammlung/Sturmvogel Noten Trompete.pdf"), 2);
+    Pdf(QStringLiteral("Sammlung/Möwenflug.pdf"), 1);
+    Pdf(QStringLiteral("Sammlung/Test - Möwenflug (Gitarre).pdf"), 1);
+    for (const int i : {1, 2}) Png(QStringLiteral("Sammlung/Pop/Noten Nebelhorn-%1.png").arg(i));
+    Pdf(QStringLiteral("Noten Leuchtturm.pdf"), 1);
+    Png(QStringLiteral("Noten Leuchtturm.png"));
     // Cover neben dem Lied
     Png(QStringLiteral("Fehlt.png"));
   }
@@ -134,6 +145,93 @@ class NotenTest : public QObject {
     QCOMPARE(assigned.first(), sheet(S{QStringLiteral("Sammlung/Ganz anders.pdf")}));
     QCOMPARE(Find(QStringLiteral("Fehlt.mp3"), QString(), {pages.files.at(2), pages.files.at(0), pages.files.at(1)}), L{pages});
     QVERIFY(FindSheets({}).isEmpty());
+  }
+
+  void NameMatch_data() {
+    QTest::addColumn<QString>("title");
+    QTest::addColumn<QString>("artist");
+    QTest::addColumn<QString>("file");
+    QTest::addColumn<bool>("match");
+    const auto row = [](const char *title, const char *artist, const char *file, const bool match) {
+      QTest::newRow(qPrintable(QStringLiteral("%1 / %2 <- %3").arg(QString::fromUtf8(title), QString::fromUtf8(artist), QString::fromUtf8(file)))) << QString::fromUtf8(title) << QString::fromUtf8(artist) << QString::fromUtf8(file) << match;
+    };
+    // Reihenfolge, Schreibweise, Zusätze
+    row("Grüne Straße", "Die Seebären", "Grüne Straße - Die Seebären", true);
+    row("Grüne Straße", "Die Seebären", "Seebären - Gruene Strasse", true);
+    row("Grüne Straße", "Die Seebären", "gruene-strasse-klavier-noten", true);
+    row("Grüne Straße", "Die Seebären", "Noten_Grüne Straße_20210304_112233", true);
+    row("Grüne Straße", "Die Seebären", "2021-03-04_Gruene_Strasse_Noten", true);
+    row("Grüne Straße", "Die Seebären", "Grüne Straße Gitarre Noten 2021-03-04 _ 11.22.33", true);
+    row("Grüne Straße", "Die Seebären", "Grüne Straße (Sheet Music) (1)", true);
+    row("Grüne Straße", "Die Seebären", "Grüne Straße in C-Dur, 2. Stimme", true);
+    row("Grüne Straße", "Die Seebären", "07 - Grüne Straße - Trompete 2", true);
+    row("Grüne Straße (Live)", "Die Seebären", "Grüne Straße Akkorde", true);
+    row("Grüne Straße - 2011 Remaster", "Die Seebären", "Grüne Straße Akkorde", true);
+    row("Don't Row Away", "", "Don´t row away chords", true);
+    row("I'll Row Away", "", "I ll row away tabs", true);
+    row("The Silver Harbour", "", "Silver Harbour Lyrics", true);
+    row("Wellen", "J.O.T.", "JOT Wellen Noten", true);
+    // Tippfehler
+    row("Grüne Straße", "Die Seebären", "Grüne Strasze Noten", true);
+    row("Leuchtturmwärter", "", "Leuchturmwärter Noten", true);
+    row("Hafen", "", "Haken Noten", false);
+    row("Der Wellenreiter", "", "Der Wellenreiher Noten", true);
+    row("Wellenreiter", "", "Wellenbrecher Noten", false);
+    row("Laterne", "", "Laterna Noten", false);
+    // Unbekanntes im Namen spricht dagegen, außer bei langem Titel mit Interpret
+    row("Seemann", "Die Seebären", "Mein Onkel ist ein Seemann Noten", false);
+    row("Grüne Straße", "Die Seebären", "Grüne Straße Andere Kapelle", false);
+    row("Grüne Straße", "Die Seebären", "Grüne Straße am Meer", false);
+    row("Boote auf dem Wasser", "Die Seebären", "Seebären Medley Boote auf dem Wasser und Ahoi", true);
+    row("Boote auf dem Wasser", "Die Seebären", "Medley Boote auf dem Wasser und Ahoi", false);
+    row("Boote auf dem Wasser", "Die Seebären", "Seebären - Boote auf dem Wasser und zurück 2", false);
+    row("Living", "", "Easy Living", false);
+    row("Der Seemann", "", "Seemann Noten", false);
+    // Kurze und allgemeine Titel nur mit Interpret
+    row("Intro", "Die Seebären", "Intro Noten", false);
+    row("Intro", "Die Seebären", "Seebären - Intro Noten", true);
+    row("Ahoi", "Die Seebären", "Ahoi Klavier", false);
+    row("Ahoi", "Die Seebären", "Ahoi Klavier - Seebären", true);
+    row("Klavier", "", "Noten Klavier", false);
+    // Nummerierte Stücke
+    row("Etüde 1", "Kunz", "Kunz - Etüde 2", false);
+    row("Etüde 1", "Kunz", "Kunz - Etüde 1", true);
+    row("Etüde 1", "Kunz", "Kunz - Etüde 11", false);
+    row("Etüde", "Kunz", "Kunz - Etüde 2", false);
+    row("Etüde 2", "Kunz", "02 Kunz - Etüde", false);
+    row("Seefahrt, Pt. 2", "Kunz", "Seefahrt Part II Noten", true);
+    row("Seefahrt, Pt. 1", "Kunz", "Seefahrt Part II Noten", false);
+    row("Seefahrt", "Kunz", "Seefahrt Teil 2 Noten", false);
+    row("Seefahrt (Teil 1)", "Kunz", "Seefahrt Noten", false);
+    row("Seefahrt nach Norden (CD1)", "Kunz", "Kunz - Seefahrt nach Norden (CD2)", false);
+    row("", "", "Noten", false);
+    row("Grüne Straße", "", "", false);
+    row("???", "Kunz", "Kunz", false);
+  }
+
+  void NameMatch() {
+    QFETCH(QString, title);
+    QFETCH(QString, artist);
+    QFETCH(QString, file);
+    QFETCH(bool, match);
+    QCOMPARE(NameMatcher(title, artist).Score(file) > 0, match);
+  }
+
+  void Suggestions() {
+    // Genauer Treffer vor Vorschlag, jede Datei nur einmal
+    const QList<Sheet> both = Find(QStringLiteral("a.mp3"), QStringLiteral("Möwenflug"));
+    QCOMPARE(both.count(), 2);
+    QCOMPARE(both.at(0), (Sheet{{Path(QStringLiteral("Sammlung/Möwenflug.pdf"))}}));
+    QCOMPARE(both.at(1), (Sheet{{Path(QStringLiteral("Sammlung/Test - Möwenflug (Gitarre).pdf"))}, true}));
+    // Eine Zuordnung taucht nicht noch einmal als Vorschlag auf
+    const QString assigned = both.at(1).files.constFirst();
+    const QList<Sheet> chosen = Find(QStringLiteral("a.mp3"), QStringLiteral("Möwenflug"), {assigned});
+    QCOMPARE(chosen.count(), 2);
+    QCOMPARE(chosen.at(0), (Sheet{{assigned}}));
+    // Bilder als Seiten
+    QCOMPARE(Find(QString(), QStringLiteral("Nebelhorn")), (QList<Sheet>{Sheet{{Path(QStringLiteral("Sammlung/Pop/Noten Nebelhorn-1.png")), Path(QStringLiteral("Sammlung/Pop/Noten Nebelhorn-2.png"))}, true}}));
+    // Neben dem Lied: PDF ja, Bild nein. Ohne Titel zählt der Dateiname.
+    QCOMPARE(Find(QStringLiteral("04 - Leuchtturm.mp3")), (QList<Sheet>{Sheet{{Path(QStringLiteral("Noten Leuchtturm.pdf"))}, true}}));
   }
 
   void FollowsPlayer() {
@@ -213,13 +311,38 @@ class NotenTest : public QObject {
     QTRY_VERIFY(Message(window).contains(QStringLiteral("Keine Noten gefunden")));
     window.SetSheetDir(Path(QStringLiteral("Sammlung")));
     QTRY_COMPARE(view->page_count(), 3);
-    QVERIFY(view->has_image());
+    QTRY_VERIFY(view->has_image());
     const QPixmap pixmap = qobject_cast<QLabel*>(view->widget())->pixmap();
     QCOMPARE(pixmap.toImage().pixelColor(5, 5), QColor(Qt::white));
     view->SetPage(3);
     QVERIFY(view->files().at(view->page() - 1).endsWith(QStringLiteral("Drei-10.png")));
     if (qEnvironmentVariableIsSet("NOTEN_SCREENSHOT")) window.grab().save(qEnvironmentVariable("NOTEN_SCREENSHOT") + QStringLiteral(".bild.png"));
+
+    // Vorschlag anzeigen und mit einem Klick zuordnen, die Seite bleibt stehen
+    QVERIFY(window.suggestion()->isHidden());
+    const QStringList suggested{Path(QStringLiteral("Sammlung/Sturmvogel Noten Trompete.pdf"))};
+    player.SetTrack(Url(QStringLiteral("Sturmvogel.mp3")), QStringLiteral("Sturmvogel"));
+    QTRY_COMPARE(view->files(), suggested);
+    QTRY_VERIFY(view->has_image());
+    QVERIFY(window.suggestion()->isVisible());
+    const QList<QLabel*> hint = window.suggestion()->findChildren<QLabel*>();
+    QCOMPARE(hint.count(), 1);
+    QVERIFY(hint.constFirst()->text().contains(QStringLiteral("Sturmvogel")));
+    QTRY_VERIFY(hint.constFirst()->isVisible() && hint.constFirst()->width() >= hint.constFirst()->sizeHint().width());
+    if (qEnvironmentVariableIsSet("NOTEN_SCREENSHOT")) window.grab().save(qEnvironmentVariable("NOTEN_SCREENSHOT") + QStringLiteral(".vorschlag.png"));
+    view->SetPage(2);
+    window.suggestion()->actions().constFirst()->trigger();
+    QTRY_VERIFY(window.suggestion()->isHidden());
+    QCOMPARE(view->files(), suggested);
+    QCOMPARE(view->page(), 2);
+    player.SetTrack(Url(QStringLiteral("Fehlt.mp3")), QStringLiteral("Fehlt"));
+    QTRY_VERIFY(!view->has_image());
+    QVERIFY(window.suggestion()->isHidden());
     window.SetSheetDir(QString());
+    player.SetTrack(Url(QStringLiteral("Sturmvogel.mp3")), QStringLiteral("Sturmvogel"));
+    QTRY_COMPARE(view->files(), suggested);
+    QVERIFY(window.suggestion()->isHidden());
+    player.SetTrack(Url(QStringLiteral("Drei.mp3")), QStringLiteral("Drei"));
     QTRY_VERIFY(Message(window).contains(QStringLiteral("Keine Noten gefunden")));
 
     QVERIFY(bus.unregisterService(kService));

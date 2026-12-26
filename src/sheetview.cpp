@@ -1,18 +1,32 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "sheetview.h"
 
 #include <algorithm>
+#include <memory>
 
 #include <QCoreApplication>
-#include <QImageReader>
+#include <QFutureWatcher>
 #include <QLabel>
-#include <QPainter>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QResizeEvent>
 #include <QScrollBar>
 #include <QStandardPaths>
+#include <QtConcurrent>
 
+#ifdef Q_OS_UNIX
+#  include <sys/resource.h>
+#endif
+
+#include "pageimage.h"
 #include "sheetfinder.h"
+
+namespace {
+constexpr int kTimeoutMs = 20000;
+constexpr qsizetype kMaxOutput = 200'000'000;
+constexpr unsigned long kMaxMemory = 1'500'000'000;
+}  // namespace
 
 SheetView::SheetView(QWidget *parent) : QScrollArea(parent), label_(new QLabel(this)) {
 
@@ -25,6 +39,7 @@ SheetView::SheetView(QWidget *parent) : QScrollArea(parent), label_(new QLabel(t
   // Immer sichtbar, sonst ändert die Leiste die Breite und löst erneutes Zeichnen aus.
   setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
   setFocusPolicy(Qt::NoFocus);
+  pool_.setMaxThreadCount(1);
 
   resize_timer_.setSingleShot(true);
   resize_timer_.setInterval(200);
@@ -38,6 +53,8 @@ SheetView::~SheetView() { Stop(); }
 
 void SheetView::Stop() {
 
+  ++job_;
+  pool_.clear();
   if (!process_) return;
   process_->disconnect(this);
   process_->kill();
@@ -51,23 +68,55 @@ void SheetView::Run(const QString &program, const QStringList &arguments, const 
 
   Stop();
   process_ = new QProcess(this);
-  connect(process_, &QProcess::errorOccurred, this, [this, program](const QProcess::ProcessError error) {
+  QProcess *process = process_;
+  auto output = std::make_shared<QByteArray>();
+  connect(process, &QProcess::errorOccurred, this, [this, program](const QProcess::ProcessError error) {
     if (error != QProcess::FailedToStart) return;
     ShowMessage(tr("%1 fehlt. Bitte das Paket poppler-utils installieren.").arg(program));
   });
-  connect(process_, &QProcess::finished, this, [this, done](const int code, const QProcess::ExitStatus status) {
-    QProcess *process = process_;
+  connect(process, &QProcess::readyReadStandardOutput, this, [this, process, output]() {
+    output->append(process->readAllStandardOutput());
+    if (output->size() > kMaxOutput) ShowMessage(tr("Die Seite ist zu groß."));
+  });
+  connect(process, &QProcess::finished, this, [this, process, output, done](const int code, const QProcess::ExitStatus status) {
     process_ = nullptr;
     process->deleteLater();
     if (status != QProcess::NormalExit || code != 0) {
       ShowMessage(tr("Die PDF-Datei lässt sich nicht lesen."));
       return;
     }
-    done(process->readAllStandardOutput());
+    done(*output);
   });
+  // Eine beschädigte oder bösartige Datei darf weder den Rechner lähmen noch ewig laufen.
+  QTimer::singleShot(kTimeoutMs, process, [this, process]() {
+    if (process == process_) ShowMessage(tr("Das Laden der Seite dauert zu lange."));
+  });
+#ifdef Q_OS_UNIX
+  process->setChildProcessModifier([]() {
+    const rlimit memory{kMaxMemory, kMaxMemory};
+    setrlimit(RLIMIT_AS, &memory);
+    // Greift auch, wenn das Programm vor dem Ende von pdftoppm beendet wird.
+    const rlimit cpu{kTimeoutMs / 1000, kTimeoutMs / 1000};
+    setrlimit(RLIMIT_CPU, &cpu);
+  });
+#endif
+  process->setStandardErrorFile(QProcess::nullDevice());
   // Im AppImage liegen die Poppler-Programme neben dem eigenen.
   const QString bundled = QStandardPaths::findExecutable(program, {QCoreApplication::applicationDirPath()});
-  process_->start(bundled.isEmpty() ? program : bundled, arguments, QIODevice::ReadOnly);
+  process->start(bundled.isEmpty() ? program : bundled, arguments, QIODevice::ReadOnly);
+
+}
+
+void SheetView::Work(const std::function<QImage()> &job, const std::function<void(const QImage &)> &done) {
+
+  Stop();
+  const int number = job_;
+  auto *watcher = new QFutureWatcher<QImage>(this);
+  connect(watcher, &QFutureWatcher<QImage>::finished, this, [this, watcher, number, done]() {
+    watcher->deleteLater();
+    if (number == job_ && watcher->future().resultCount() > 0) done(watcher->result());
+  });
+  watcher->setFuture(QtConcurrent::run(&pool_, job));
 
 }
 
@@ -75,7 +124,8 @@ void SheetView::ShowMessage(const QString &text) {
 
   Stop();
   files_.clear();
-  image_ = QImage();
+  loading_ = false;
+  image_ = dark_image_ = QImage();
   page_ = page_count_ = 0;
   label_->setPixmap(QPixmap());
   label_->setText(text);
@@ -117,40 +167,81 @@ void SheetView::SetPage(const int page) {
 
 void SheetView::Render() {
 
-  const int width = std::max(100, viewport()->width());
-  rendered_width_ = width;
-  const qreal ratio = devicePixelRatioF();
-  if (!IsPdf(files_.constFirst())) {
-    Stop();
-    QImageReader reader(files_.at(page_ - 1));
-    // Handyfotos sind oft nur über die Exif-Angabe gedreht.
-    reader.setAutoTransform(true);
-    Show(reader.read(), width, ratio);
+  loading_ = true;
+  rendered_width_ = std::max(100, viewport()->width());
+  const int width = qRound(rendered_width_ * devicePixelRatioF());
+  if (IsPdf(files_.constFirst())) {
+    RenderPdf(width);
     return;
   }
-  const QString page = QString::number(page_);
-  Run(QStringLiteral("pdftoppm"),
-      {QStringLiteral("-png"), QStringLiteral("-f"), page, QStringLiteral("-l"), page, QStringLiteral("-scale-to-x"), QString::number(qRound(width * ratio)), QStringLiteral("-scale-to-y"), QStringLiteral("-1"), files_.constFirst()},
-      [this, width, ratio](const QByteArray &output) { Show(QImage::fromData(output, "PNG"), width, ratio); });
+  Work([path = files_.at(page_ - 1), width]() { return ReadPage(path, width); }, [this](const QImage &image) { Show(image); });
 
 }
 
-void SheetView::Show(const QImage &image, const int width, const qreal ratio) {
+void SheetView::RenderPdf(const int width) {
+
+  // Erst die Größe der Seite, damit pdftoppm nie mehr zeichnet als erlaubt.
+  const QString page = QString::number(page_);
+  Run(QStringLiteral("pdfinfo"), {QStringLiteral("-f"), page, QStringLiteral("-l"), page, files_.constFirst()}, [this, page, width](const QByteArray &output) {
+    const QString text = QString::fromUtf8(output);
+    static const QRegularExpression kSize(QStringLiteral("^Page\\s+\\d+ size:\\s+([\\d.]+) x ([\\d.]+)"), QRegularExpression::MultilineOption);
+    static const QRegularExpression kRotation(QStringLiteral("^Page\\s+\\d+ rot:\\s+(\\d+)"), QRegularExpression::MultilineOption);
+    const QRegularExpressionMatch match = kSize.match(text);
+    QSizeF source(match.captured(1).toDouble(), match.captured(2).toDouble());
+    if (kRotation.match(text).captured(1).toInt() % 180 == 90) source.transpose();
+    const QSize size = PageSize(source, width);
+    if (size.isEmpty()) {
+      ShowMessage(tr("Die Seite lässt sich nicht anzeigen."));
+      return;
+    }
+    // -cropbox: die Größe von pdfinfo ist die des sichtbaren Bereichs.
+    // -scale-to gilt für die längere Seite, die Angaben für x und y vertauscht pdftoppm bei gedrehten Seiten.
+    Run(QStringLiteral("pdftoppm"),
+        {QStringLiteral("-png"), QStringLiteral("-cropbox"), QStringLiteral("-f"), page, QStringLiteral("-l"), page, QStringLiteral("-scale-to"), QString::number(std::max(size.width(), size.height())), files_.constFirst()},
+        [this, width](const QByteArray &png) { Work([png, width]() { return FitPage(QImage::fromData(png, "PNG"), width); }, [this](const QImage &image) { Show(image); }); });
+  });
+
+}
+
+void SheetView::Show(const QImage &image) {
 
   if (image.isNull()) {
     ShowMessage(tr("Die Seite lässt sich nicht anzeigen."));
     return;
   }
-  const int pixels = qRound(width * ratio);
-  const QImage scaled = image.width() == pixels ? image : image.scaledToWidth(pixels, Qt::SmoothTransformation);
-  // Exportierte Noten haben oft einen durchsichtigen Hintergrund, der auf dunklen Oberflächen unlesbar wäre.
-  image_ = QImage(scaled.size(), QImage::Format_RGB32);
-  image_.fill(Qt::white);
-  QPainter(&image_).drawImage(0, 0, scaled);
-  image_.setDevicePixelRatio(ratio);
-  label_->setPixmap(QPixmap::fromImage(image_));
+  loading_ = false;
+  image_ = image;
+  image_.setDevicePixelRatio(devicePixelRatioF());
+  dark_image_ = QImage();
+  place_page_ = true;
+  ShowImage();
+
+}
+
+void SheetView::ShowImage() {
+
+  if (dark_ && dark_image_.isNull()) {
+    Work([image = image_]() { return DarkPage(image); }, [this](const QImage &image) {
+      dark_image_ = image.isNull() ? image_ : image;
+      dark_image_.setDevicePixelRatio(image_.devicePixelRatio());
+      ShowImage();
+    });
+    return;
+  }
+  label_->setPixmap(QPixmap::fromImage(dark_ ? dark_image_ : image_));
+  if (!place_page_) return;
+  place_page_ = false;
   // Die Größe des Bildes gilt erst nach dem nächsten Layout.
   QTimer::singleShot(0, this, [this]() { verticalScrollBar()->setValue(scroll_to_end_ ? verticalScrollBar()->maximum() : 0); });
+
+}
+
+void SheetView::SetDark(const bool dark) {
+
+  if (dark == dark_) return;
+  dark_ = dark;
+  // Wird gerade eine Seite geladen, erscheint sie gleich in der neuen Fassung.
+  if (has_image() && !loading_) ShowImage();
 
 }
 

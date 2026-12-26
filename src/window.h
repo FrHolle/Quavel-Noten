@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #pragma once
 
 #include <QFutureWatcher>
@@ -10,13 +12,16 @@
 class QAction;
 class QComboBox;
 class QLabel;
+class QToolBar;
 class SheetView;
+class Theme;
 
 class Window : public QMainWindow {
   Q_OBJECT
 
  public:
-  explicit Window(QWidget *parent = nullptr);
+  explicit Window(Theme *theme = nullptr, QWidget *parent = nullptr);
+  ~Window() override;
 
   // Ordnet dem Lied Dateien zu, eine leere Liste hebt die Zuordnung auf.
   void Assign(const QUrl &song, const QStringList &files);
@@ -24,6 +29,8 @@ class Window : public QMainWindow {
 
   SheetView *view() const { return view_; }
   QComboBox *files() const { return files_; }
+  // Leiste mit Hinweis und Knopf, sichtbar solange die gezeigten Noten nur ein Vorschlag sind
+  QToolBar *suggestion() const { return suggestion_; }
 
  private:
   void SetTrack(const Track &track);
@@ -32,6 +39,7 @@ class Window : public QMainWindow {
   void SelectSheet(int index);
   void ChooseFiles();
   void ChooseSheetDir();
+  void ShowAbout();
   QStringList Assigned(const QUrl &song) const;
   QString sheet_dir() const;
 
@@ -50,4 +58,7 @@ class Window : public QMainWindow {
   QAction *play_pause_;
   QAction *rewind_;
   QLabel *page_label_;
+  QToolBar *suggestion_;
+  QLabel *suggestion_label_;
+  QAction *accept_;
 };
