@@ -5,6 +5,8 @@
 - „Datei öffnen …“ zeigt einzelne Noten oder Tabs unabhängig vom Lied, mit Hinweis und Rückweg zum laufenden Lied
 - Textdateien mit Tabs und Akkorden werden direkt angezeigt
 - „Noten online suchen …“ findet Noten und Tabs zu einem oder mehreren Liedern, gesucht wird nur auf Klick
+- „Suchen“ sendet nur das ausgewählte Lied an die angekreuzten Quellen, „Alle suchen“ alle noch nicht gesuchten der Liste
+- Songsterr ist anfangs abgeschaltet und lässt sich ankreuzen
 - Freie Noten mit Vorschau in den Notenordner übernehmen und dem Lied zuordnen
 - Im Browser geladene Dateien direkt dem Lied zuordnen
 

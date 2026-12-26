@@ -3,6 +3,10 @@
 Zeigt die Noten zum Lied, das gerade in Quavel läuft, und wechselt beim nächsten Lied mit.
 Eigenständiges Programm, verbunden über MPRIS2 (Linux). An Quavel selbst ist nichts zu ändern.
 
+[Quavel](https://github.com/FrHolle/Quavel) startet es ab Version 5.5.0 auch über „Werkzeuge“ → „Noten öffnen“.
+Dazu muss das Programm installiert sein oder das AppImage ausführbar im Ordner `Applications` im persönlichen Ordner liegen,
+mit einem Dateinamen, der mit `quavel-noten` beginnt.
+
 ## Noten finden
 
 - **Zuordnen:** „Noten“ → „Dem Lied zuordnen …“ verknüpft beliebige Dateien mit dem laufenden Lied.
