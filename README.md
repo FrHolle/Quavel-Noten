@@ -50,6 +50,11 @@ Sehr große oder extrem schmale Seiten werden verkleinert dargestellt.
 | Rücktaste | 5 Sekunden zurück |
 | F11 | Vollbild |
 
+## Herunterladen
+
+Das AppImage liegt unter [Releases](https://github.com/FrHolle/Quavel-Noten/releases).
+Nach dem Herunterladen ausführbar machen und starten.
+
 ## Anforderungen
 
 Linux auf x86_64 mit glibc 2.38 oder neuer für das AppImage.

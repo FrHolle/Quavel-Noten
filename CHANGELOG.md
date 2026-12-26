@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 (unveröffentlicht)
+## 0.4.0 (26.12.2026)
 
 - Helles und dunkles Design, auf Wunsch automatisch nach dem System
 - Dunkle Notenblätter mit hellen Noten, einzeln schaltbar
