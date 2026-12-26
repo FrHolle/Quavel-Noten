@@ -134,7 +134,8 @@ OnlineDialog::OnlineDialog(QSettings &settings, const QString &sheet_dir, const 
   for (const OnlineSource source : kOnlineSources) {
     QCheckBox *box = new QCheckBox(SourceName(source), this);
     box->setToolTip(descriptions.value(source));
-    box->setChecked(settings_.value(kSourceKey + SourceName(source), true).toBool());
+    // Songsterr beschreibt seine Suche als öffentlich, sperrt sie in robots.txt aber für automatische Zugriffe. Deshalb nur auf Wunsch.
+    box->setChecked(settings_.value(kSourceKey + SourceName(source), source != OnlineSource::Songsterr).toBool());
     connect(box, &QCheckBox::toggled, this, [this, source](const bool checked) {
       settings_.setValue(kSourceKey + SourceName(source), checked);
       UpdateButtons();
@@ -475,6 +476,7 @@ void OnlineDialog::UpdateButtons() {
   }
   else if (entry->searched && shown_.isEmpty()) {
     hint = tr("Nichts gefunden. Oft hilft ein kürzerer Titel, bei Klassik der Komponist und die Werknummer statt des Interpreten, etwa „Op. 27“.");
+    if (!sources_.value(OnlineSource::Songsterr)->isChecked()) hint += QLatin1Char('\n') + tr("Tabs zu aktuellen Liedern findet Songsterr, die Quelle lässt sich oben ankreuzen.");
   }
   else if (!shown_.isEmpty()) {
     hint = tr("Wähle einen Treffer. Prüfe vor dem Übernehmen, ob Stück und Besetzung passen.");

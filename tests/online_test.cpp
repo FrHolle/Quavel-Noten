@@ -255,12 +255,34 @@ class OnlineTest : public QObject {
     QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("fehlt.db"))));
   }
 
+  // Songsterr wird erst gefragt, wenn die Quelle angekreuzt ist.
+  void SongsterrIsOptional() {
+    QTemporaryDir dir;
+    QSettings settings(dir.filePath(QStringLiteral("a.ini")), QSettings::IniFormat);
+    FakeNetwork network;
+    Fill(network);
+    const auto search = [&]() {
+      network.requests.clear();
+      OnlineDialog dialog(settings, dir.path(), QString(), &network);
+      dialog.search()->set_delay(10);
+      dialog.AddSongs({LibrarySong{QUrl(QStringLiteral("file:///b.mp3")), QStringLiteral("Lied"), {}, {}}});
+      dialog.Search();
+      QTest::qWait(300);
+      return std::count_if(network.requests.cbegin(), network.requests.cend(), [](const QNetworkRequest &request) { return request.url().host() == QLatin1String("www.songsterr.com"); });
+    };
+    QCOMPARE(search(), 0);
+    QCOMPARE(network.requests.count(), 2);
+    settings.setValue(QStringLiteral("online_sources/Songsterr"), true);
+    QCOMPARE(search(), 1);
+  }
+
   void SearchesAndAccepts() {
     QTemporaryDir dir;
     QDir(dir.path()).mkdir(QStringLiteral("noten"));
     const QString sheet_dir = dir.filePath(QStringLiteral("noten"));
     QSettings settings(dir.filePath(QStringLiteral("a.ini")), QSettings::IniFormat);
     FakeNetwork network;
+    settings.setValue(QStringLiteral("online_sources/Songsterr"), true);
     Fill(network);
     OnlineDialog dialog(settings, sheet_dir, QString(), &network);
     dialog.search()->set_delay(10);

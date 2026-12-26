@@ -49,6 +49,8 @@ Das laufende Lied steht schon in der Liste, weitere kommen aus der Bibliothek, a
 - **Freie Noten** zeigt das Programm als Vorschau. „Übernehmen“ legt sie im Notenordner ab und ordnet sie dem Lied zu.
 - **Andere Treffer** öffnen sich im Browser. Eine dort geladene Datei übernimmt „Geladene Datei zuordnen …“.
 
+Die Suche nach Tabs bei Songsterr ist anfangs abgeschaltet und lässt sich ankreuzen.
+
 Gesucht wird nur auf Klick oder mit der Eingabetaste im Suchfeld. An die angekreuzten Quellen gehen dabei Titel und Interpret oder Komponist, dazu Name und Version des Programms.
 Die Quellen sehen auch die IP-Adresse. Musikdateien und Ordner werden nicht übertragen.
 Bei Liedern außerhalb der Bibliothek stammen Titel und Interpret aus dem Dateinamen, beides lässt sich vor der Suche ändern.
