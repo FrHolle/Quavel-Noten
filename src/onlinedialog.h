@@ -49,6 +49,9 @@ class OnlineDialog : public QDialog {
 
   OnlineSearch *search() const { return search_; }
   QListWidget *songs() const { return songs_; }
+  QLineEdit *title() const { return title_; }
+  QLineEdit *artist() const { return artist_; }
+  QLineEdit *composer() const { return composer_; }
   QTreeWidget *hits() const { return hits_; }
   SheetView *view() const { return view_; }
   QString status() const;
@@ -64,7 +67,7 @@ class OnlineDialog : public QDialog {
  private:
   void SearchRows(int first, int last);
   struct Entry {
-    LibrarySong song;
+    LibrarySong song;  // Ohne Adresse bei einer von Hand eingegebenen Suche, dann gibt es nichts zuzuordnen.
     OnlineQuery query;
     QMap<OnlineSource, QList<OnlineHit>> hits;
     QStringList errors;

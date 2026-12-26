@@ -24,6 +24,7 @@
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QSettings>
+#include <QSignalBlocker>
 #include <QSortFilterProxyModel>
 #include <QSplitter>
 #include <QStandardPaths>
@@ -356,10 +357,7 @@ void OnlineDialog::SelectSong() {
   title_->setText(entry ? entry->query.title : QString());
   artist_->setText(entry ? entry->query.artist : QString());
   composer_->setText(entry ? entry->query.composer : QString());
-  for (QLineEdit *edit : {title_, artist_, composer_}) {
-    edit->setCursorPosition(0);
-    edit->setEnabled(entry);
-  }
+  for (QLineEdit *edit : {title_, artist_, composer_}) edit->setCursorPosition(0);
   ShowHits();
 
 }
@@ -367,8 +365,20 @@ void OnlineDialog::SelectSong() {
 void OnlineDialog::EditQuery() {
 
   Entry *entry = CurrentEntry();
-  if (!entry) return;
+  if (!entry) {
+    // Ohne ausgewähltes Lied wird aus der Eingabe ein eigener Eintrag. SelectSong() würde dabei die Schreibmarke versetzen.
+    entries_ << Entry();
+    const QSignalBlocker blocker(songs_);
+    songs_->addItem(QString());
+    songs_->setCurrentRow(static_cast<int>(entries_.count()) - 1);
+    entry = &entries_.last();
+  }
   entry->query = {title_->text(), artist_->text(), composer_->text()};
+  if (entry->song.url.isEmpty()) {
+    entry->song.title = title_->text().trimmed();
+    entry->song.artist = artist_->text().trimmed();
+    UpdateSong(songs_->currentRow());
+  }
   // Mit anderem Text darf noch einmal gesucht werden.
   if (entry->pending == 0) entry->searched = false;
   UpdateButtons();
@@ -420,10 +430,11 @@ void OnlineDialog::UpdateSong(const int row) {
   qsizetype count = 0;
   for (const QList<OnlineHit> &hits : entry.hits) count += hits.count();
   QString state;
-  if (entry.added > 0) state = tr("Noten zugeordnet");
+  if (entry.added > 0) state = entry.song.url.isEmpty() ? tr("Noten übernommen") : tr("Noten zugeordnet");
   else if (entry.pending > 0) state = tr("sucht …");
   else if (entry.searched) state = count == 1 ? tr("1 Treffer") : tr("%1 Treffer").arg(count);
-  songs_->item(row)->setText(state.isEmpty() ? SongText(entry.song) : SongText(entry.song) + QStringLiteral("\n    ") + state);
+  const QString name = entry.song.title.isEmpty() && entry.song.artist.isEmpty() ? tr("Eigene Suche") : SongText(entry.song);
+  songs_->item(row)->setText(state.isEmpty() ? name : name + QStringLiteral("\n    ") + state);
 
 }
 
@@ -467,7 +478,7 @@ void OnlineDialog::UpdateButtons() {
 
   QString hint;
   if (!entry) {
-    hint = tr("Füge links ein oder mehrere Lieder hinzu.");
+    hint = tr("Gib oben einen Titel ein oder füge links ein oder mehrere Lieder hinzu.");
   }
   else if (hit && !hit->pdf.isEmpty()) {
     hint = tr("Freie Noten, Lizenz: %1. „Vorschau“ und „Übernehmen“ laden die Datei von der Quelle. Übernommen wird sie in deinen Notenordner. "
@@ -550,7 +561,9 @@ void OnlineDialog::Place(const QString &file) {
 
   if (download_row_ < 0 || download_row_ >= entries_.count()) return;
   Entry &entry = entries_[download_row_];
-  const QString name = entry.song.artist.isEmpty() ? entry.song.title : entry.song.artist + QStringLiteral(" - ") + entry.song.title;
+  // Bei einer eigenen Suche kann der Titel inzwischen wieder gelöscht sein.
+  const QString title = entry.song.title.isEmpty() ? tr("Noten") : entry.song.title;
+  const QString name = entry.song.artist.isEmpty() ? title : entry.song.artist + QStringLiteral(" - ") + title;
   const QString target = PlaceFile(file, sheet_dir_, name, true);
   if (target.isEmpty()) {
     status_->setText(tr("Die Datei konnte nicht im Notenordner gespeichert werden."));
@@ -559,8 +572,9 @@ void OnlineDialog::Place(const QString &file) {
   ++entry.added;
   entry.accepted << previewed_;
   UpdateSong(download_row_);
-  status_->setText(tr("Übernommen und zugeordnet: %1").arg(QFileInfo(target).fileName()));
-  Q_EMIT SheetsAdded(entry.song.url, {target});
+  const QString text = entry.song.url.isEmpty() ? tr("In den Notenordner übernommen: %1") : tr("Übernommen und zugeordnet: %1");
+  status_->setText(text.arg(QFileInfo(target).fileName()));
+  if (!entry.song.url.isEmpty()) Q_EMIT SheetsAdded(entry.song.url, {target});
 
 }
 
@@ -596,10 +610,10 @@ void OnlineDialog::AddLocalFiles(const QStringList &files) {
     if (!target.isEmpty()) placed << target;
   }
   if (placed.count() < files.count()) status_->setText(tr("%1 von %2 Dateien konnten nicht kopiert werden.").arg(QString::number(files.count() - placed.count()), QString::number(files.count())));
-  else status_->setText(tr("Zugeordnet: %1").arg(QFileInfo(placed.constFirst()).fileName()));
+  else status_->setText((entry->song.url.isEmpty() ? tr("In den Notenordner übernommen: %1") : tr("Zugeordnet: %1")).arg(QFileInfo(placed.constFirst()).fileName()));
   if (placed.isEmpty()) return;
   entry->added += static_cast<int>(placed.count());
   UpdateSong(songs_->currentRow());
-  Q_EMIT SheetsAdded(entry->song.url, placed);
+  if (!entry->song.url.isEmpty()) Q_EMIT SheetsAdded(entry->song.url, placed);
 
 }

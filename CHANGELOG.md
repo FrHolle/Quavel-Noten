@@ -1,5 +1,9 @@
 # Changelog
 
+## Unveröffentlicht
+
+- Online-Suche: Titel, Interpret und Komponist lassen sich auch ohne Lied in der Liste eintippen, übernommene Noten landen dann im Notenordner
+
 ## 0.6.0 (26.12.2026)
 
 - „Datei öffnen …“ zeigt einzelne Noten oder Tabs unabhängig vom Lied, mit Hinweis und Rückweg zum laufenden Lied

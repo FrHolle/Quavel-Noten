@@ -49,6 +49,7 @@ Eine Zuordnung gilt für den Speicherort des Liedes. Wird es verschoben oder umb
 
 „Noten“ → „Noten online suchen …“ sucht Noten und Tabs zu einem oder mehreren Liedern.
 Das laufende Lied steht schon in der Liste, weitere kommen aus der Bibliothek, als Musikdateien oder per Ziehen aus Quavel dazu.
+Ohne Lied in der Liste lassen sich Titel, Interpret und Komponist auch von Hand eintippen. Übernommene Noten kommen dann ohne Zuordnung in den Notenordner.
 
 - **Freie Noten** zeigt das Programm als Vorschau. „Übernehmen“ legt sie im Notenordner ab und ordnet sie dem Lied zu.
 - **Andere Treffer** öffnen sich im Browser. Eine dort geladene Datei übernimmt „Geladene Datei zuordnen …“.

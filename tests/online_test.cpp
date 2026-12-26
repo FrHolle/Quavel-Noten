@@ -6,6 +6,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -344,6 +345,38 @@ class OnlineTest : public QObject {
     dialog.AddLocalFiles(files);
     QCOMPARE(added.at(2).at(1).toStringList(), files);
     QCOMPARE(QDir(sheet_dir).entryList(QDir::Files).count(), 2);
+  }
+
+  // Titel, Interpret und Komponist lassen sich auch ohne Lied in der Liste eintippen.
+  void SearchesTypedText() {
+    QTemporaryDir dir;
+    QDir(dir.path()).mkdir(QStringLiteral("noten"));
+    const QString sheet_dir = dir.filePath(QStringLiteral("noten"));
+    QSettings settings(dir.filePath(QStringLiteral("a.ini")), QSettings::IniFormat);
+    FakeNetwork network;
+    Fill(network);
+    OnlineDialog dialog(settings, sheet_dir, QString(), &network);
+    dialog.search()->set_delay(10);
+    dialog.show();
+    QTest::keyClicks(dialog.composer(), QStringLiteral("Bach"));
+    QTest::keyClicks(dialog.title(), QStringLiteral("Elise"));
+    QTest::keyClicks(dialog.artist(), QStringLiteral("Beispiel"));
+    QCOMPARE(dialog.composer()->text(), QStringLiteral("Bach"));
+    QCOMPARE(dialog.title()->text(), QStringLiteral("Elise"));
+    QCOMPARE(dialog.artist()->text(), QStringLiteral("Beispiel"));
+    QCOMPARE(dialog.songs()->count(), 1);
+    QCOMPARE(dialog.songs()->currentRow(), 0);
+    QCOMPARE(dialog.songs()->item(0)->text(), QStringLiteral("Beispiel – Elise"));
+    QVERIFY(network.requests.isEmpty());
+
+    QTest::keyClick(dialog.title(), Qt::Key_Return);
+    QTRY_VERIFY(dialog.hits()->topLevelItemCount() > 0);
+    QSignalSpy added(&dialog, &OnlineDialog::SheetsAdded);
+    dialog.hits()->setCurrentItem(dialog.hits()->topLevelItem(0));
+    dialog.Accept();
+    QTRY_VERIFY(QFile::exists(sheet_dir + QStringLiteral("/Beispiel - Elise.pdf")));
+    // Ohne Lied gibt es nichts zuzuordnen.
+    QCOMPARE(added.count(), 0);
   }
 
   void ShowsErrors() {
