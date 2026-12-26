@@ -236,6 +236,8 @@ OnlineSearch::OnlineSearch(QNetworkAccessManager *network, QObject *parent) : QO
   for (const OnlineSource source : kOnlineSources) {
     QTimer &timer = queues_[static_cast<int>(source)].timer;
     timer.setSingleShot(true);
+    // Der ungenaue Zeitgeber darf früher auslösen, die Pause wäre dann zu kurz.
+    timer.setTimerType(Qt::PreciseTimer);
     connect(&timer, &QTimer::timeout, this, [this, source]() { Next(source); });
   }
 }

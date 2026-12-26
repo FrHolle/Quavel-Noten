@@ -39,7 +39,9 @@ class OnlineDialog : public QDialog {
   void AddTrack(LibrarySong song);
   // Titel und Interpret kommen aus der Bibliothek, sonst aus dem Dateinamen.
   void AddFiles(const QList<QUrl> &urls);
+  // Fragt nur nach dem ausgewählten Lied. Die ganze Liste geht erst mit SearchAll() hinaus.
   void Search();
+  void SearchAll();
   void Preview();
   void Accept();
   // Kopiert im Browser geladene Dateien in den Notenordner und ordnet sie dem Lied zu.
@@ -60,6 +62,7 @@ class OnlineDialog : public QDialog {
   void dropEvent(QDropEvent *e) override;
 
  private:
+  void SearchRows(int first, int last);
   struct Entry {
     LibrarySong song;
     OnlineQuery query;
@@ -111,6 +114,7 @@ class OnlineDialog : public QDialog {
   QLabel *status_;
   QPushButton *remove_;
   QPushButton *search_button_;
+  QPushButton *search_all_;
   QPushButton *preview_;
   QPushButton *accept_;
   QPushButton *browser_;

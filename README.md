@@ -51,7 +51,7 @@ Das laufende Lied steht schon in der Liste, weitere kommen aus der Bibliothek, a
 
 Die Suche nach Tabs bei Songsterr ist anfangs abgeschaltet und lässt sich ankreuzen.
 
-Gesucht wird nur auf Klick oder mit der Eingabetaste im Suchfeld. An die angekreuzten Quellen gehen dabei Titel und Interpret oder Komponist, dazu Name und Version des Programms.
+Gesucht wird nur auf Klick oder mit der Eingabetaste im Suchfeld. An die angekreuzten Quellen gehen dabei Titel und Interpret oder Komponist des ausgewählten Liedes, bei „Alle suchen“ die aller noch nicht gesuchten Lieder der Liste, dazu Name und Version des Programms.
 Die Quellen sehen auch die IP-Adresse. Musikdateien und Ordner werden nicht übertragen.
 Bei Liedern außerhalb der Bibliothek stammen Titel und Interpret aus dem Dateinamen, beides lässt sich vor der Suche ändern.
 

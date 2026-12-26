@@ -145,10 +145,12 @@ OnlineDialog::OnlineDialog(QSettings &settings, const QString &sheet_dir, const 
   }
   source_layout->addStretch();
   search_button_ = add_button(tr("Suchen"), source_layout, &OnlineDialog::Search);
+  search_all_ = add_button(tr("Alle suchen"), source_layout, &OnlineDialog::SearchAll);
   middle_layout->addLayout(source_layout);
   QLabel *privacy = CreateLabel(this);
-  privacy->setText(tr("Beim Klick auf „Suchen“ oder mit der Eingabetaste gehen Titel und Interpret oder Komponist aller Lieder der Liste, die noch keine Treffer haben, an die angekreuzten Quellen. "
-                      "Diese sehen dabei auch deine IP-Adresse. Übertragen wird nur, was in den Feldern steht. Bei Liedern außerhalb der Bibliothek stammt es aus dem Dateinamen."));
+  privacy->setText(tr("„Suchen“ und die Eingabetaste senden nur das ausgewählte Lied, „Alle suchen“ alle noch nicht gesuchten Lieder der Liste.\n"
+                      "Die angekreuzten Quellen erhalten Titel und Interpret oder Komponist und sehen deine IP-Adresse.\n"
+                      "Bei Liedern außerhalb der Bibliothek stammen diese Angaben aus dem Dateinamen. Du kannst sie vorher ändern."));
   middle_layout->addWidget(privacy);
 
   hits_->setRootIsDecorated(false);
@@ -373,10 +375,14 @@ void OnlineDialog::EditQuery() {
 
 }
 
-void OnlineDialog::Search() {
+void OnlineDialog::Search() { SearchRows(songs_->currentRow(), songs_->currentRow()); }
+
+void OnlineDialog::SearchAll() { SearchRows(0, static_cast<int>(entries_.count()) - 1); }
+
+void OnlineDialog::SearchRows(const int first, const int last) {
 
   int count = 0;
-  for (int i = 0; i < entries_.count(); ++i) {
+  for (int i = std::max(0, first); i <= last && i < entries_.count(); ++i) {
     Entry &entry = entries_[i];
     if (entry.searched || entry.pending > 0 || entry.query.title.trimmed().isEmpty()) continue;
     entry.hits.clear();
@@ -444,11 +450,14 @@ void OnlineDialog::UpdateButtons() {
   const Entry *entry = CurrentEntry();
   const OnlineHit *hit = CurrentHit();
   const bool any_source = std::any_of(sources_.begin(), sources_.end(), [](const QCheckBox *box) { return box->isChecked(); });
-  const qsizetype open = std::count_if(entries_.begin(), entries_.end(), [](const Entry &e) { return !e.searched && e.pending == 0 && !e.query.title.trimmed().isEmpty(); });
+  const auto is_open = [](const Entry &e) { return !e.searched && e.pending == 0 && !e.query.title.trimmed().isEmpty(); };
+  const qsizetype open = std::count_if(entries_.begin(), entries_.end(), is_open);
 
   remove_->setEnabled(entry);
-  search_button_->setEnabled(any_source && open > 0);
-  search_button_->setText(open > 1 ? tr("Suchen (%1 Lieder)").arg(open) : tr("Suchen"));
+  search_button_->setEnabled(any_source && entry && is_open(*entry));
+  search_all_->setVisible(entries_.count() > 1);
+  search_all_->setEnabled(any_source && open > 0);
+  search_all_->setText(open > 0 ? tr("Alle suchen (%1)").arg(open) : tr("Alle suchen"));
   const bool loading = !downloading_.isEmpty();
   preview_->setEnabled(hit && !hit->pdf.isEmpty() && !loading);
   // Zweimal übernommen gäbe es dieselbe Datei doppelt.

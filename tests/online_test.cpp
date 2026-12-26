@@ -299,8 +299,16 @@ class OnlineTest : public QObject {
     QTest::qWait(100);
     QVERIFY(network.requests.isEmpty());
 
+    // Erst nur das ausgewählte Lied, die übrige Liste bleibt hier.
     dialog.Search();
     dialog.Search();
+    QTRY_COMPARE(dialog.hits()->topLevelItemCount(), 4);
+    QTest::qWait(100);
+    QCOMPARE(network.requests.count(), 3);
+    for (const QNetworkRequest &request : std::as_const(network.requests)) QVERIFY(!request.url().toString().contains(QStringLiteral("Zweites")));
+
+    dialog.SearchAll();
+    dialog.SearchAll();
     QTRY_COMPARE(dialog.hits()->topLevelItemCount(), 4);
     QTRY_VERIFY(dialog.songs()->item(1)->text().contains(QStringLiteral("4 Treffer")));
     QCOMPARE(network.requests.count(), 6);
@@ -357,6 +365,7 @@ class OnlineTest : public QObject {
     if (target.isEmpty()) QSKIP("Ohne NOTEN_BILD kein Bild");
     QTemporaryDir dir;
     QSettings settings(dir.filePath(QStringLiteral("a.ini")), QSettings::IniFormat);
+    settings.setValue(QStringLiteral("online_sources/Songsterr"), true);
     FakeNetwork network;
     Fill(network);
     OnlineDialog dialog(settings, dir.path(), QString(), &network);
