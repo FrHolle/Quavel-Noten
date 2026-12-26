@@ -24,6 +24,7 @@ cd "$WORK"
   --desktop-file "$WORK/AppDir/usr/share/applications/quavel-noten.desktop" \
   --icon-file "$WORK/AppDir/usr/share/icons/hicolor/scalable/apps/quavel-noten.svg" \
   --executable "$(command -v pdfinfo)" --executable "$(command -v pdftoppm)" \
+  --executable "$(command -v pdftotext)" \
   --plugin qt
 
 # Nur Bildformate, die das Programm liest. Jedes weitere Plugin wäre unnötige Angriffsfläche.

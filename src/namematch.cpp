@@ -305,19 +305,27 @@ int NameMatcher::ScoreTitle(const Title &title, const QList<Word> &words) const 
 
 }
 
-int NameMatcher::Score(const QString &file_name) const {
+int NameMatcher::Score(const QString &file_name) const { return titles_.isEmpty() ? 0 : Score(Prepare(file_name)); }
 
-  if (titles_.isEmpty()) return 0;
+QList<QList<NameMatcher::Word>> NameMatcher::Prepare(const QString &file_name) {
+
   // "Lied (1)" ist eine Kopie.
   static const QRegularExpression kCopy(QStringLiteral("\\s*\\(\\d\\)$"));
   QString name = file_name;
   name.remove(kCopy);
-  int best = 0;
   // Eine Zahlenfolge kann auch zum Titel gehören, deshalb zählt zusätzlich der volle Name.
   QStringList variants{name};
   if (HasDigit(name)) variants << WithoutDates(name);
-  for (const QString &variant : std::as_const(variants)) {
-    const QList<Word> words = Words(variant);
+  QList<QList<Word>> prepared;
+  for (const QString &variant : std::as_const(variants)) prepared << Words(variant);
+  return prepared;
+
+}
+
+int NameMatcher::Score(const QList<QList<Word>> &prepared) const {
+
+  int best = 0;
+  for (const QList<Word> &words : prepared) {
     for (const Title &title : titles_) best = std::max(best, ScoreTitle(title, words));
   }
   return best;

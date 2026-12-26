@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 (unveröffentlicht)
+
+- „Noten umbenennen …“ schlägt Dateinamen aus dem Titel auf der ersten Seite vor, bei Scans mit Texterkennung
+- Noten aus einem Notizen-Export mit ihrem ursprünglichen Namen in den Notenordner kopieren
+- Umbenennen lässt sich rückgängig machen, feste Zuordnungen ziehen mit um
+
 ## 0.4.0 (26.12.2026)
 
 - Helles und dunkles Design, auf Wunsch automatisch nach dem System

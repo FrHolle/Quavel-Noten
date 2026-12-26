@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(quavel-noten VERSION 0.4.0 LANGUAGES CXX)
+project(quavel-noten VERSION 0.5.0 LANGUAGES CXX)
 
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
@@ -17,18 +17,21 @@ set(SOURCE_URL "" CACHE STRING "Adresse des Quelltexts")
 
 find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets DBus Concurrent)
 find_package(Qt6 QUIET COMPONENTS Test)
+find_package(SQLite3 REQUIRED)
 
 add_library(noten STATIC
   src/namematch.cpp src/namematch.h
   src/sheetfinder.cpp src/sheetfinder.h
   src/pageimage.cpp src/pageimage.h
   src/playerclient.cpp src/playerclient.h
+  src/sheetnamer.cpp src/sheetnamer.h
+  src/renamedialog.cpp src/renamedialog.h
   src/sheetview.cpp src/sheetview.h
   src/theme.cpp src/theme.h
   src/window.cpp src/window.h
 )
 target_include_directories(noten PUBLIC src)
-target_link_libraries(noten PUBLIC Qt6::Widgets Qt6::DBus Qt6::Concurrent)
+target_link_libraries(noten PUBLIC Qt6::Widgets Qt6::DBus Qt6::Concurrent SQLite::SQLite3)
 target_compile_definitions(noten PRIVATE SOURCE_URL="${SOURCE_URL}")
 target_compile_options(noten PRIVATE -Wall -Wextra)
 
@@ -43,7 +46,7 @@ install(FILES packaging/quavel-noten.svg DESTINATION share/icons/hicolor/scalabl
 
 if(Qt6Test_FOUND)
   enable_testing()
-  foreach(test noten_test page_test theme_test)
+  foreach(test noten_test page_test theme_test rename_test)
     add_executable(${test} tests/${test}.cpp)
     target_link_libraries(${test} PRIVATE noten Qt6::Test)
     # Eigener D-Bus, damit der Test nie einen laufenden Player steuert.

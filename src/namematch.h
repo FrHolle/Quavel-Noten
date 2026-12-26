@@ -20,6 +20,10 @@ class NameMatcher {
     bool separated;  // Davor steht ein Trennzeichen, nicht nur ein Leerzeichen
   };
 
+  // Zerlegt den Namen einmal, um ihn mit vielen Liedern zu vergleichen.
+  static QList<QList<Word>> Prepare(const QString &file_name);
+  int Score(const QList<QList<Word>> &prepared) const;
+
  private:
   struct Title {
     QStringList words;

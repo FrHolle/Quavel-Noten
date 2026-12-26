@@ -32,6 +32,17 @@ Eine Zuordnung gilt für den Speicherort des Liedes. Wird es verschoben oder umb
 | WebP, TIFF | ja, mit den Qt-Bildformaten (`qt6-image-formats-plugins`) |
 | MusicXML, MuseScore, Guitar Pro, Text | nur extern öffnen |
 
+## Noten umbenennen
+
+„Noten“ → „Noten umbenennen …“ schlägt Namen für Dateien vor, die etwa `Scan 0001.pdf` heißen.
+Der Titel kommt aus dem Text der ersten Seite, bei Scans und Bildern aus der Texterkennung (wenn Tesseract installiert ist).
+Angekreuzt sind nur Titel, die zu einem Lied der Quavel-Bibliothek passen. Die Bibliothek wird dabei nur gelesen.
+Jeder Name lässt sich vorher ändern, vorhandene Dateien werden nie überschrieben, der letzte Durchgang lässt sich zurücknehmen.
+Feste Zuordnungen ziehen mit um.
+
+Aus einem Notizen-Export mit Markdown-Dateien und dem Ordner `resources` (Format RAW) übernimmt das Programm Noten mit ihrem ursprünglichen Namen in den Notenordner.
+Dort wird kopiert, der Export bleibt unverändert.
+
 ## Darstellung
 
 - **Design:** „Noten“ → „Design“ stellt auf Hell, Dunkel oder Automatisch. Automatisch folgt dem System.
@@ -61,7 +72,8 @@ Linux auf x86_64 mit glibc 2.38 oder neuer für das AppImage.
 
 ## Bauen
 
-Benötigt Qt 6.4 (Widgets, DBus, Concurrent), zur Laufzeit `poppler-utils`.
+Benötigt Qt 6.4 (Widgets, DBus, Concurrent) und SQLite 3, zur Laufzeit `poppler-utils`.
+Für die Texterkennung beim Umbenennen außerdem `tesseract-ocr` und `tesseract-ocr-deu`, auch neben dem AppImage.
 
     cmake -S . -B build && cmake --build build && ctest --test-dir build
 

@@ -19,6 +19,7 @@
 #include <QUrl>
 #include <QtConcurrent>
 
+#include "renamedialog.h"
 #include "sheetview.h"
 #include "theme.h"
 
@@ -60,6 +61,7 @@ Window::Window(Theme *theme, QWidget *parent)
   });
   menu->addSeparator();
   menu->addAction(tr("Notenordner wählen …"), this, &Window::ChooseSheetDir);
+  menu->addAction(tr("Noten umbenennen …"), this, &Window::RenameSheets);
   forget_dir_ = menu->addAction(tr("Notenordner nicht mehr verwenden"), this, [this]() { SetSheetDir(QString()); });
   forget_dir_->setEnabled(!sheet_dir().isEmpty());
   menu->addSeparator();
@@ -264,6 +266,15 @@ void Window::ChooseSheetDir() {
 
   const QString dir = QFileDialog::getExistingDirectory(this, tr("Notenordner wählen"), sheet_dir().isEmpty() ? QDir::homePath() : sheet_dir());
   if (!dir.isEmpty()) SetSheetDir(dir);
+
+}
+
+void Window::RenameSheets() {
+
+  RenameDialog dialog(settings_, sheet_dir(), this);
+  dialog.exec();
+  // Namen und Zuordnungen können sich geändert haben.
+  Search();
 
 }
 

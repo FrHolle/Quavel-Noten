@@ -39,6 +39,7 @@ class Window : public QMainWindow {
   void SelectSheet(int index);
   void ChooseFiles();
   void ChooseSheetDir();
+  void RenameSheets();
   void ShowAbout();
   QStringList Assigned(const QUrl &song) const;
   QString sheet_dir() const;
