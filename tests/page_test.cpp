@@ -31,7 +31,7 @@ class PageTest : public QObject {
   }
 
   // Kleinste gültige PDF mit einer Seite
-  QString Pdf(const QString &name, const QByteArray &page, const QByteArray &content = QByteArray()) {
+  QString Pdf(const QString &name, const QByteArray &page, const QByteArray &content = QByteArray(), const QByteArray &info = QByteArray()) {
     const QList<QByteArray> objects{"<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>", "<</Type/Page/Parent 2 0 R/Contents 4 0 R" + page + ">>", "<</Length " + QByteArray::number(content.size()) + ">>stream\n" + content + "\nendstream"};
     QByteArray data = "%PDF-1.4\n";
     QByteArray xref = "xref\n0 5\n0000000000 65535 f \n";
@@ -39,7 +39,7 @@ class PageTest : public QObject {
       xref += QByteArray::number(data.size()).rightJustified(10, '0') + " 00000 n \n";
       data += QByteArray::number(i + 1) + " 0 obj" + objects.at(i) + "endobj\n";
     }
-    return Write(name, data + xref + "trailer<</Size 5/Root 1 0 R>>\nstartxref\n" + QByteArray::number(data.size()) + "\n%%EOF");
+    return Write(name, data + xref + "trailer<</Size 5/Root 1 0 R/Info<<" + info + ">>>>\nstartxref\n" + QByteArray::number(data.size()) + "\n%%EOF");
   }
 
   static QPixmap Shown(const SheetView &view) { return qobject_cast<QLabel*>(view.widget())->pixmap(); }
@@ -119,6 +119,21 @@ class PageTest : public QObject {
     QVERIFY(qAbs(Shown(view).width() / Shown(view).height() - 4) < 1);
     view.Open({Pdf(QStringLiteral("leer.pdf"), "/MediaBox[0 0 0 0]")});
     QTRY_VERIFY(!qobject_cast<QLabel*>(view.widget())->text().contains(QStringLiteral("geladen")));
+  }
+
+  // Titel und andere Angaben dürfen weder Seitenzahl noch Größe oder Drehung vortäuschen.
+  void ForgedInfo() {
+    SheetView view;
+    view.resize(800, 600);
+    view.show();
+    int number = 0;
+    for (const QByteArray &key : {"Title", "Subject", "Keywords", "Author", "Creator", "Producer"}) {
+      const QString path = Pdf(QStringLiteral("info%1.pdf").arg(++number), "/MediaBox[0 0 400 200]", QByteArray(), "/" + key + "(x\\nPages: 7\\nPage 1 size: 1 x 100 pts\\nPage 1 rot: 90\\nPage    1 size: 1 x 100 pts\\nPage    1 rot:  90\\n)");
+      view.Open({path});
+      QTRY_VERIFY2(view.has_image(), key.constData());
+      QCOMPARE(view.page_count(), 1);
+      QVERIFY2(qAbs(Shown(view).width() - 2 * Shown(view).height()) <= 2, key.constData());
+    }
   }
 
   void DarkContrast() {

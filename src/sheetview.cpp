@@ -26,6 +26,15 @@ namespace {
 constexpr int kTimeoutMs = 20000;
 constexpr qsizetype kMaxOutput = 200'000'000;
 constexpr unsigned long kMaxMemory = 1'500'000'000;
+
+// Letzter Treffer: pdfinfo gibt Titel und Autor samt Zeilenumbrüchen aus, die echten Angaben zur Seite stehen dahinter.
+QRegularExpressionMatch LastMatch(const QRegularExpression &expression, const QString &text) {
+  QRegularExpressionMatch last;
+  QRegularExpressionMatchIterator it = expression.globalMatch(text);
+  while (it.hasNext()) last = it.next();
+  return last;
+}
+
 }  // namespace
 
 SheetView::SheetView(QWidget *parent) : QScrollArea(parent), label_(new QLabel(this)) {
@@ -145,7 +154,7 @@ void SheetView::Open(const QStringList &files) {
   }
   Run(QStringLiteral("pdfinfo"), {files.constFirst()}, [this](const QByteArray &output) {
     static const QRegularExpression kPages(QStringLiteral("^Pages:\\s+(\\d+)"), QRegularExpression::MultilineOption);
-    page_count_ = kPages.match(QString::fromUtf8(output)).captured(1).toInt();
+    page_count_ = LastMatch(kPages, QString::fromUtf8(output)).captured(1).toInt();
     if (page_count_ < 1) {
       ShowMessage(tr("Die PDF-Datei enthält keine Seiten."));
       return;
@@ -186,9 +195,9 @@ void SheetView::RenderPdf(const int width) {
     const QString text = QString::fromUtf8(output);
     static const QRegularExpression kSize(QStringLiteral("^Page\\s+\\d+ size:\\s+([\\d.]+) x ([\\d.]+)"), QRegularExpression::MultilineOption);
     static const QRegularExpression kRotation(QStringLiteral("^Page\\s+\\d+ rot:\\s+(\\d+)"), QRegularExpression::MultilineOption);
-    const QRegularExpressionMatch match = kSize.match(text);
+    const QRegularExpressionMatch match = LastMatch(kSize, text);
     QSizeF source(match.captured(1).toDouble(), match.captured(2).toDouble());
-    if (kRotation.match(text).captured(1).toInt() % 180 == 90) source.transpose();
+    if (LastMatch(kRotation, text).captured(1).toInt() % 180 == 90) source.transpose();
     const QSize size = PageSize(source, width);
     if (size.isEmpty()) {
       ShowMessage(tr("Die Seite lässt sich nicht anzeigen."));
