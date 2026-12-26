@@ -455,9 +455,9 @@ void OnlineDialog::UpdateButtons() {
 
   remove_->setEnabled(entry);
   search_button_->setEnabled(any_source && entry && is_open(*entry));
-  search_all_->setVisible(entries_.count() > 1);
-  search_all_->setEnabled(any_source && open > 0);
-  search_all_->setText(open > 0 ? tr("Alle suchen (%1)").arg(open) : tr("Alle suchen"));
+  // Immer sichtbar: Erschiene der Knopf erst mit dem zweiten Lied, stünde er plötzlich dort, wo eben noch „Suchen“ war.
+  search_all_->setEnabled(any_source && open > 0 && entries_.count() > 1);
+  search_all_->setText(open > 0 && entries_.count() > 1 ? tr("Alle suchen (%1)").arg(open) : tr("Alle suchen"));
   const bool loading = !downloading_.isEmpty();
   preview_->setEnabled(hit && !hit->pdf.isEmpty() && !loading);
   // Zweimal übernommen gäbe es dieselbe Datei doppelt.
