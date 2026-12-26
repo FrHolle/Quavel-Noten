@@ -30,5 +30,9 @@ QList<Sheet> FindSheets(const SheetQuery &query, const std::function<bool()> &ca
 
 bool IsPdf(const QString &path);
 bool IsImage(const QString &path);
+// Tabs und Akkorde als reiner Text
+bool IsText(const QString &path);
+// Kann das Programm die Datei selbst anzeigen?
+bool IsShown(const QString &path);
 // Dateimuster für den Auswahldialog, etwa "*.pdf"
 QStringList SheetPatterns();

@@ -34,6 +34,8 @@ QString AssignmentKey(const QUrl &song) {
   return QStringLiteral("assignments/") + QString::fromLatin1(QCryptographicHash::hash(song.toEncoded(), QCryptographicHash::Sha256).toHex());
 }
 
+QString OpenHint() { return Window::tr("Einzelne Noten oder Tabs öffnest du mit „Noten“ → „Datei öffnen …“."); }
+
 }  // namespace
 
 Window::Window(Theme *theme, QWidget *parent)
@@ -53,11 +55,18 @@ Window::Window(Theme *theme, QWidget *parent)
   bar->setContextMenuPolicy(Qt::PreventContextMenu);
 
   QMenu *menu = new QMenu(this);
+  menu->setToolTipsVisible(true);
+  QAction *open_file = menu->addAction(tr("Datei öffnen …"), this, &Window::ChooseFile);
+  open_file->setShortcut(QKeySequence::Open);
+  open_file->setToolTip(tr("Zeigt einzelne Noten oder Tabs, auch ohne Lied.\nPDF, Bilder und Text erscheinen hier, andere Formate öffnet das passende Programm."));
+  // Tastenkürzel gelten nur für Aktionen eines Fensters, nicht für ein zugeklapptes Menü.
+  addAction(open_file);
+  menu->addSeparator();
   assign_ = menu->addAction(tr("Dem Lied zuordnen …"), this, &Window::ChooseFiles);
   unassign_ = menu->addAction(tr("Zuordnung aufheben"), this, [this]() { Assign(track_.url, {}); });
   open_external_ = menu->addAction(tr("Extern öffnen"), this, [this]() {
-    const int index = files_->currentIndex();
-    if (index >= 0 && index < sheets_.count()) QDesktopServices::openUrl(QUrl::fromLocalFile(sheets_.at(index).files.constFirst()));
+    const QStringList files = CurrentFiles();
+    if (!files.isEmpty()) QDesktopServices::openUrl(QUrl::fromLocalFile(files.constFirst()));
   });
   menu->addSeparator();
   menu->addAction(tr("Notenordner wählen …"), this, &Window::ChooseSheetDir);
@@ -112,7 +121,14 @@ Window::Window(Theme *theme, QWidget *parent)
     if (index >= 0 && index < sheets_.count()) Assign(track_.url, sheets_.at(index).files);
   });
   suggestion_->addWidget(suggestion_label_);
-  suggestion_->hide();
+
+  opened_bar_ = addToolBar(tr("Einzelne Datei"));
+  opened_bar_->setMovable(false);
+  opened_bar_->setContextMenuPolicy(Qt::PreventContextMenu);
+  opened_bar_->addAction(tr("Zurück zum laufenden Lied"), this, &Window::CloseFile);
+  opened_label_ = new QLabel(this);
+  opened_label_->setTextFormat(Qt::PlainText);
+  opened_bar_->addWidget(opened_label_);
 
   connect(files_, &QComboBox::currentIndexChanged, this, &Window::SelectSheet);
   connect(&search_, &QFutureWatcher<QList<Sheet>>::finished, this, &Window::SearchFinished);
@@ -123,7 +139,7 @@ Window::Window(Theme *theme, QWidget *parent)
     rewind_->setEnabled(connected);
     if (!connected) {
       SetTrack(Track());
-      view_->ShowMessage(tr("Quavel läuft nicht."));
+      ShowStatus(tr("Quavel läuft nicht.\n\n%1").arg(OpenHint()));
     }
   };
   connect(player_, &PlayerClient::ConnectedChanged, this, set_connected);
@@ -154,10 +170,8 @@ void Window::SetTrack(const Track &track) {
     sheets_.clear();
     const QSignalBlocker blocker(files_);
     files_->clear();
-    files_action_->setVisible(false);
-    open_external_->setEnabled(false);
-    suggestion_->hide();
-    view_->ShowMessage(track.url.isEmpty() ? tr("Kein Lied ausgewählt.") : tr("Noten werden gesucht …"));
+    UpdateBars();
+    ShowStatus(track.url.isEmpty() ? tr("Kein Lied ausgewählt.\n\n%1").arg(OpenHint()) : tr("Noten werden gesucht …"));
   }
   assign_->setEnabled(!track.url.isEmpty());
   Search();
@@ -199,18 +213,16 @@ void Window::SearchFinished() {
       files_->addItem(sheet.suggested ? tr("Vorschlag: %1").arg(text) : text);
     }
   }
-  files_action_->setVisible(sheets.count() > 1);
-  open_external_->setEnabled(!sheets.isEmpty());
-  if (sheets.isEmpty()) suggestion_->hide();
+  UpdateBars();
 
   if (!sheets.isEmpty()) {
     SelectSheet(0);
   }
   else if (!Assigned(track_.url).isEmpty()) {
-    view_->ShowMessage(tr("Die zugeordnete Datei „%1“ wurde nicht gefunden.").arg(Assigned(track_.url).constFirst()));
+    ShowStatus(tr("Die zugeordnete Datei „%1“ wurde nicht gefunden.").arg(Assigned(track_.url).constFirst()));
   }
   else {
-    view_->ShowMessage(tr("Keine Noten gefunden.\n\nÜber „Noten“ oben links kannst du dem Lied Dateien zuordnen oder deinen Notenordner wählen."));
+    ShowStatus(tr("Keine Noten gefunden.\n\nÜber „Noten“ oben links kannst du dem Lied Dateien zuordnen oder deinen Notenordner wählen.\n\n%1").arg(OpenHint()));
   }
 
 }
@@ -223,11 +235,72 @@ void Window::SelectSheet(const int index) {
   // Ein zu langer Text verschwände ganz aus der Leiste.
   suggestion_label_->setText(tr(" Vorschlag, der Name passt nur ungefähr: %1").arg(suggestion_label_->fontMetrics().elidedText(name, Qt::ElideMiddle, 300)));
   suggestion_label_->setToolTip(QStringLiteral("<qt>%1</qt>").arg(name.toHtmlEscaped()));
-  suggestion_->setVisible(sheets_.at(index).suggested);
+  UpdateBars();
+  if (opened_file_.isEmpty()) ShowSheet(files);
+
+}
+
+void Window::ShowSheet(const QStringList &files) {
+
   // Beim Zuordnen des gezeigten Vorschlags bleibt die Seite stehen.
   if (view_->files() == files) return;
-  if (IsPdf(files.constFirst()) || IsImage(files.constFirst())) view_->Open(files);
-  else view_->ShowMessage(tr("„%1“ kann hier nicht angezeigt werden.\nMit „Noten“ → „Extern öffnen“ startet das passende Programm.").arg(name));
+  if (IsShown(files.constFirst())) view_->Open(files);
+  else view_->ShowMessage(tr("„%1“ kann hier nicht angezeigt werden.\nMit „Noten“ → „Extern öffnen“ startet das passende Programm.").arg(QFileInfo(files.constFirst()).fileName()));
+
+}
+
+void Window::ShowStatus(const QString &text) {
+
+  status_ = text;
+  if (opened_file_.isEmpty()) view_->ShowMessage(text);
+
+}
+
+QStringList Window::CurrentFiles() const {
+
+  if (!opened_file_.isEmpty()) return {opened_file_};
+  const int index = files_->currentIndex();
+  return index >= 0 && index < sheets_.count() ? sheets_.at(index).files : QStringList();
+
+}
+
+void Window::UpdateBars() {
+
+  const bool opened = !opened_file_.isEmpty();
+  const int index = files_->currentIndex();
+  opened_bar_->setVisible(opened);
+  suggestion_->setVisible(!opened && index >= 0 && index < sheets_.count() && sheets_.at(index).suggested);
+  files_action_->setVisible(!opened && sheets_.count() > 1);
+  open_external_->setEnabled(!CurrentFiles().isEmpty());
+
+}
+
+void Window::OpenFile(const QString &file) {
+
+  if (file.isEmpty()) return;
+  opened_file_ = file;
+  const QString name = QFileInfo(file).fileName();
+  opened_label_->setText(tr(" Einzeln geöffnet, bleibt beim Liedwechsel stehen: %1").arg(opened_label_->fontMetrics().elidedText(name, Qt::ElideMiddle, 250)));
+  opened_label_->setToolTip(QStringLiteral("<qt>%1</qt>").arg(name.toHtmlEscaped()));
+  UpdateBars();
+  ShowSheet({file});
+
+}
+
+void Window::CloseFile() {
+
+  if (opened_file_.isEmpty()) return;
+  opened_file_.clear();
+  UpdateBars();
+  if (CurrentFiles().isEmpty()) ShowStatus(status_);
+  else ShowSheet(CurrentFiles());
+
+}
+
+void Window::ChooseFile() {
+
+  const QString dir = !opened_file_.isEmpty() ? QFileInfo(opened_file_).absolutePath() : sheet_dir().isEmpty() ? QDir::homePath() : sheet_dir();
+  OpenFile(QFileDialog::getOpenFileName(this, tr("Noten oder Tabs öffnen"), dir, tr("Noten und Tabs (%1)").arg(SheetPatterns().join(QLatin1Char(' ')))));
 
 }
 
@@ -258,7 +331,9 @@ void Window::ChooseFiles() {
   QString dir = sheet_dir();
   if (dir.isEmpty()) dir = track.url.isLocalFile() ? QFileInfo(track.url.toLocalFile()).absolutePath() : QDir::homePath();
   const QStringList files = QFileDialog::getOpenFileNames(this, tr("Noten zuordnen: %1").arg(track.title), dir, tr("Noten (%1)").arg(SheetPatterns().join(QLatin1Char(' '))));
-  if (!files.isEmpty()) Assign(track.url, files);
+  if (files.isEmpty()) return;
+  CloseFile();
+  Assign(track.url, files);
 
 }
 

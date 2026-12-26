@@ -23,7 +23,7 @@ class SheetView : public QScrollArea {
   explicit SheetView(QWidget *parent = nullptr);
   ~SheetView() override;
 
-  // Eine PDF-Datei oder ein Bild je Seite
+  // Eine PDF- oder Textdatei oder ein Bild je Seite
   void Open(const QStringList &files);
   void ShowMessage(const QString &text);
   void SetPage(int page);
@@ -48,7 +48,8 @@ class SheetView : public QScrollArea {
   void Stop();
   void Run(const QString &program, const QStringList &arguments, const std::function<void(const QByteArray &)> &done);
   // Rechnet im eigenen Thread. Ein neuer Auftrag oder Stop() verwirft das Ergebnis.
-  void Work(const std::function<QImage()> &job, const std::function<void(const QImage &)> &done);
+  template<typename T>
+  void Work(const std::function<T()> &job, const std::function<void(const T &)> &done);
   void Render();
   void RenderPdf(int width);
   void Show(const QImage &image);
@@ -60,6 +61,7 @@ class SheetView : public QScrollArea {
   int job_ = 0;
   QTimer resize_timer_;
   QStringList files_;
+  QStringList text_pages_;
   QImage image_;
   QImage dark_image_;
   bool dark_ = false;

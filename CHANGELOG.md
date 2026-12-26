@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0 (unveröffentlicht)
+
+- „Datei öffnen …“ zeigt einzelne Noten oder Tabs unabhängig vom Lied, mit Hinweis und Rückweg zum laufenden Lied
+- Textdateien mit Tabs und Akkorden werden direkt angezeigt
+
 ## 0.5.0 (unveröffentlicht)
 
 - „Noten umbenennen …“ schlägt Dateinamen aus dem Titel auf der ersten Seite vor, bei Scans mit Texterkennung

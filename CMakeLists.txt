@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(quavel-noten VERSION 0.5.0 LANGUAGES CXX)
+project(quavel-noten VERSION 0.6.0 LANGUAGES CXX)
 
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
@@ -27,6 +27,7 @@ add_library(noten STATIC
   src/sheetnamer.cpp src/sheetnamer.h
   src/renamedialog.cpp src/renamedialog.h
   src/sheetview.cpp src/sheetview.h
+  src/textpage.cpp src/textpage.h
   src/theme.cpp src/theme.h
   src/window.cpp src/window.h
 )

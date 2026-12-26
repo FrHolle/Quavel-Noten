@@ -10,6 +10,14 @@ Eigenständiges Programm, verbunden über MPRIS2 (Linux). An Quavel selbst ist n
 - **Notenordner:** „Noten“ → „Notenordner wählen …“. Der Ordner wird mit Unterordnern durchsucht.
 - **Neben dem Lied:** im selben Ordner oder im Unterordner `Noten`.
 
+## Einzelne Dateien öffnen
+
+„Noten“ → „Datei öffnen …“ (Strg+O) zeigt Noten oder Tabs unabhängig vom Lied, auch wenn Quavel nicht läuft.
+Eine Leiste weist darauf hin: Die Datei bleibt beim Liedwechsel stehen, bis „Zurück zum laufenden Lied“ gewählt wird.
+Eine Zuordnung entsteht dabei nicht.
+
+## Automatische Suche
+
 Automatisch gefunden werden Dateien, die wie die Musikdatei, wie der Titel oder „Interpret - Titel“ heißen.
 Diese genauen Treffer stehen immer vor den Vorschlägen.
 
@@ -30,7 +38,8 @@ Eine Zuordnung gilt für den Speicherort des Liedes. Wird es verschoben oder umb
 | PDF | ja |
 | PNG, JPG, BMP, GIF | ja |
 | WebP, TIFF | ja, mit den Qt-Bildformaten (`qt6-image-formats-plugins`) |
-| MusicXML, MuseScore, Guitar Pro, Text | nur extern öffnen |
+| Text (`.txt`, `.tab`), etwa Tabs und Akkorde | ja, bis 1 MB |
+| MusicXML, MuseScore, Guitar Pro | nur extern öffnen |
 
 ## Noten umbenennen
 

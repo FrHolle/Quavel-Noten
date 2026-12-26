@@ -21,6 +21,7 @@
 
 #include "pageimage.h"
 #include "sheetfinder.h"
+#include "textpage.h"
 
 namespace {
 constexpr int kTimeoutMs = 20000;
@@ -116,12 +117,13 @@ void SheetView::Run(const QString &program, const QStringList &arguments, const 
 
 }
 
-void SheetView::Work(const std::function<QImage()> &job, const std::function<void(const QImage &)> &done) {
+template<typename T>
+void SheetView::Work(const std::function<T()> &job, const std::function<void(const T &)> &done) {
 
   Stop();
   const int number = job_;
-  auto *watcher = new QFutureWatcher<QImage>(this);
-  connect(watcher, &QFutureWatcher<QImage>::finished, this, [this, watcher, number, done]() {
+  auto *watcher = new QFutureWatcher<T>(this);
+  connect(watcher, &QFutureWatcher<T>::finished, this, [this, watcher, number, done]() {
     watcher->deleteLater();
     if (number == job_ && watcher->future().resultCount() > 0) done(watcher->result());
   });
@@ -133,6 +135,7 @@ void SheetView::ShowMessage(const QString &text) {
 
   Stop();
   files_.clear();
+  text_pages_.clear();
   loading_ = false;
   image_ = dark_image_ = QImage();
   page_ = page_count_ = 0;
@@ -147,6 +150,18 @@ void SheetView::Open(const QStringList &files) {
   ShowMessage(tr("Noten werden geladen …"));
   if (files.isEmpty()) return;
   files_ = files;
+  if (IsText(files.constFirst())) {
+    Work<QStringList>([path = files.constFirst()]() { return ReadTextPages(path); }, [this](const QStringList &pages) {
+      if (pages.isEmpty()) {
+        ShowMessage(tr("Die Textdatei ist leer, zu groß oder nicht lesbar."));
+        return;
+      }
+      text_pages_ = pages;
+      page_count_ = static_cast<int>(pages.count());
+      SetPage(1);
+    });
+    return;
+  }
   if (!IsPdf(files.constFirst())) {
     page_count_ = static_cast<int>(files.count());
     SetPage(1);
@@ -183,7 +198,11 @@ void SheetView::Render() {
     RenderPdf(width);
     return;
   }
-  Work([path = files_.at(page_ - 1), width]() { return ReadPage(path, width); }, [this](const QImage &image) { Show(image); });
+  if (!text_pages_.isEmpty()) {
+    Work<QImage>([pages = text_pages_, page = page_ - 1, width]() { return DrawTextPage(pages, page, width); }, [this](const QImage &image) { Show(image); });
+    return;
+  }
+  Work<QImage>([path = files_.at(page_ - 1), width]() { return ReadPage(path, width); }, [this](const QImage &image) { Show(image); });
 
 }
 
@@ -207,7 +226,7 @@ void SheetView::RenderPdf(const int width) {
     // -scale-to gilt für die längere Seite, die Angaben für x und y vertauscht pdftoppm bei gedrehten Seiten.
     Run(QStringLiteral("pdftoppm"),
         {QStringLiteral("-png"), QStringLiteral("-cropbox"), QStringLiteral("-f"), page, QStringLiteral("-l"), page, QStringLiteral("-scale-to"), QString::number(std::max(size.width(), size.height())), files_.constFirst()},
-        [this, width](const QByteArray &png) { Work([png, width]() { return FitPage(QImage::fromData(png, "PNG"), width); }, [this](const QImage &image) { Show(image); }); });
+        [this, width](const QByteArray &png) { Work<QImage>([png, width]() { return FitPage(QImage::fromData(png, "PNG"), width); }, [this](const QImage &image) { Show(image); }); });
   });
 
 }
@@ -230,7 +249,7 @@ void SheetView::Show(const QImage &image) {
 void SheetView::ShowImage() {
 
   if (dark_ && dark_image_.isNull()) {
-    Work([image = image_]() { return DarkPage(image); }, [this](const QImage &image) {
+    Work<QImage>([image = image_]() { return DarkPage(image); }, [this](const QImage &image) {
       dark_image_ = image.isNull() ? image_ : image;
       dark_image_.setDevicePixelRatio(image_.devicePixelRatio());
       ShowImage();

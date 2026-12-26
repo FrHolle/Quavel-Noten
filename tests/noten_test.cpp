@@ -18,6 +18,7 @@
 #include "namematch.h"
 #include "sheetview.h"
 #include "sheetfinder.h"
+#include "textpage.h"
 #include "window.h"
 
 namespace {
@@ -234,10 +235,105 @@ class NotenTest : public QObject {
     QCOMPARE(Find(QStringLiteral("04 - Leuchtturm.mp3")), (QList<Sheet>{Sheet{{Path(QStringLiteral("Noten Leuchtturm.pdf"))}, true}}));
   }
 
+  void TextPages() {
+    const auto write = [this](const QString &name, const QByteArray &data) {
+      QFile file(Path(name));
+      if (file.open(QIODevice::WriteOnly)) file.write(data);
+      return file.fileName();
+    };
+    QCOMPARE(ReadTextPages(write(QStringLiteral("a.txt"), "e|--0--|\r\n\tB\r\n\r\n")), QStringList{QStringLiteral("e|--0--|\n        B")});
+    QCOMPARE(ReadTextPages(write(QStringLiteral("b.txt"), "Gr\xfc\xdf" "e")), QStringList{QStringLiteral("Grüße")});
+    QCOMPARE(ReadTextPages(write(QStringLiteral("c.txt"), "Gr\xc3\xbc\xc3\x9f" "e")), QStringList{QStringLiteral("Grüße")});
+    QCOMPARE(ReadTextPages(write(QStringLiteral("d.txt"), QByteArray("\xff\xfe" "A\0", 4))), QStringList{QStringLiteral("A")});
+    // Kein Text, zu groß, leer, keine Datei
+    QVERIFY(ReadTextPages(write(QStringLiteral("e.txt"), QByteArray("PK\0\1", 4))).isEmpty());
+    QVERIFY(ReadTextPages(write(QStringLiteral("f.txt"), QByteArray(1000001, 'x'))).isEmpty());
+    QVERIFY(ReadTextPages(write(QStringLiteral("g.txt"), " \n\n")).isEmpty());
+    QVERIFY(ReadTextPages(QStringLiteral("/dev/zero")).isEmpty());
+    QVERIFY(ReadTextPages(dir_.path()).isEmpty());
+    // Systeme aus sechs Zeilen bleiben zusammen, nichts geht verloren
+    QByteArray tab;
+    for (int i = 0; i < 40; ++i) tab += QByteArray("|--1--|\n").repeated(6) + "\n";
+    const QStringList pages = ReadTextPages(write(QStringLiteral("h.tab"), tab));
+    QVERIFY(pages.count() > 1);
+    int lines = 0;
+    for (const QString &page : pages) {
+      QVERIFY(page.startsWith(QLatin1Char('|')) && page.endsWith(QLatin1Char('|')));
+      const int count = static_cast<int>(page.count(QStringLiteral("|--1--|")));
+      QCOMPARE(count % 6, 0);
+      lines += count;
+    }
+    QCOMPARE(lines, 240);
+    // Ungünstige Dateien: nur Zeilenumbrüche mit Zeichen, eine einzige lange Zeile
+    for (const QByteArray &data : {QByteArray("x\n").repeated(400000), QByteArray(900000, 'x')}) {
+      const QStringList many = ReadTextPages(write(QStringLiteral("i.txt"), data));
+      QVERIFY(!many.isEmpty() && many.count() <= 500);
+      QCOMPARE(DrawTextPage(many, 0, 800).width(), 800);
+    }
+    QVERIFY(DrawTextPage(pages, -1, 800).isNull());
+    QVERIFY(DrawTextPage(pages, 99, 800).isNull());
+  }
+
+  // Eine einzelne Datei bleibt beim Liedwechsel stehen, danach geht es beim laufenden Lied weiter.
+  void OpenFile() {
+    Window window;
+    window.show();
+    QVERIFY(Message(window).contains(QStringLiteral("Datei öffnen")));
+    QVERIFY(window.opened()->isHidden());
+    SheetView *view = window.view();
+    const QString pdf = Path(QStringLiteral("Sammlung/Ganz anders.pdf"));
+    window.OpenFile(pdf);
+    QTRY_VERIFY(view->has_image());
+    QCOMPARE(view->page_count(), 2);
+    QVERIFY(window.opened()->isVisible());
+    const QList<QLabel*> hint = window.opened()->findChildren<QLabel*>();
+    QCOMPARE(hint.count(), 1);
+    QVERIFY(hint.constFirst()->text().contains(QStringLiteral("Ganz anders.pdf")));
+    QTRY_VERIFY(hint.constFirst()->isVisible() && hint.constFirst()->width() >= hint.constFirst()->sizeHint().width());
+
+    FakePlayer player;
+    QDBusConnection bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, QStringLiteral("fake"));
+    QVERIFY(bus.registerObject(kPath, &player, QDBusConnection::ExportAllProperties | QDBusConnection::ExportAllSlots));
+    player.SetTrack(Url(QStringLiteral("Lied #1 äöü.flac")), QStringLiteral("Eins"));
+    QVERIFY(bus.registerService(kService));
+    QTRY_VERIFY(window.windowTitle().startsWith(QStringLiteral("Test – Eins")));
+    QTRY_COMPARE(window.files()->count(), 1);
+    QCOMPARE(view->files(), QStringList{pdf});
+    QCOMPARE(view->page_count(), 2);
+
+    // Tab als Text, danach ein Format für andere Programme
+    QFile tab(Path(QStringLiteral("Übung.txt")));
+    QVERIFY(tab.open(QIODevice::WriteOnly));
+    tab.write("Übung in Em\n\n        Em            G\n" + QByteArray("e|--0--2--3--|--3--2--0--|\nB|-----------|-----------|\nG|--0--0--0--|--0--0--0--|\nD|-----------|-----------|\nA|-----------|-----------|\nE|--0--------|--3--------|\n\n").repeated(12));
+    tab.close();
+    window.OpenFile(tab.fileName());
+    QTRY_VERIFY(view->has_image());
+    QCOMPARE(view->files(), QStringList{tab.fileName()});
+    QVERIFY(view->page_count() > 1);
+    if (qEnvironmentVariableIsSet("NOTEN_SCREENSHOT")) window.grab().save(qEnvironmentVariable("NOTEN_SCREENSHOT") + QStringLiteral(".datei.png"));
+    window.OpenFile(Path(QStringLiteral("Zwei.musicxml")));
+    QVERIFY(Message(window).contains(QStringLiteral("nicht angezeigt")));
+    QVERIFY(window.opened()->isVisible());
+
+    window.opened()->actions().constFirst()->trigger();
+    QVERIFY(window.opened()->isHidden());
+    QTRY_VERIFY(view->has_image());
+    QCOMPARE(view->files(), QStringList{Path(QStringLiteral("Lied #1 äöü.pdf"))});
+    // Ohne Lied kommt die passende Meldung zurück, auch nach einem Wechsel im Hintergrund.
+    window.OpenFile(pdf);
+    QVERIFY(bus.unregisterService(kService));
+    QTRY_COMPARE(window.windowTitle(), QStringLiteral("Quavel Noten"));
+    QCOMPARE(view->files(), QStringList{pdf});
+    window.CloseFile();
+    QVERIFY(Message(window).startsWith(QStringLiteral("Quavel läuft nicht.")));
+    if (qEnvironmentVariableIsSet("NOTEN_SCREENSHOT")) window.grab().save(qEnvironmentVariable("NOTEN_SCREENSHOT") + QStringLiteral(".leer.png"));
+    bus.unregisterObject(kPath);
+  }
+
   void FollowsPlayer() {
     Window window;
     window.show();
-    QTRY_COMPARE(Message(window), QStringLiteral("Quavel läuft nicht."));
+    QTRY_VERIFY(Message(window).startsWith(QStringLiteral("Quavel läuft nicht.")));
 
     FakePlayer player;
     QDBusConnection bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, QStringLiteral("fake"));
@@ -346,7 +442,7 @@ class NotenTest : public QObject {
     QTRY_VERIFY(Message(window).contains(QStringLiteral("Keine Noten gefunden")));
 
     QVERIFY(bus.unregisterService(kService));
-    QTRY_COMPARE(Message(window), QStringLiteral("Quavel läuft nicht."));
+    QTRY_VERIFY(Message(window).startsWith(QStringLiteral("Quavel läuft nicht.")));
   }
 };
 
