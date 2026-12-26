@@ -19,7 +19,9 @@
 #include <QUrl>
 #include <QtConcurrent>
 
+#include "onlinedialog.h"
 #include "renamedialog.h"
+#include "sheetnamer.h"
 #include "sheetview.h"
 #include "theme.h"
 
@@ -63,6 +65,7 @@ Window::Window(Theme *theme, QWidget *parent)
   addAction(open_file);
   menu->addSeparator();
   assign_ = menu->addAction(tr("Dem Lied zuordnen …"), this, &Window::ChooseFiles);
+  menu->addAction(tr("Noten online suchen …"), this, &Window::SearchOnline);
   unassign_ = menu->addAction(tr("Zuordnung aufheben"), this, [this]() { Assign(track_.url, {}); });
   open_external_ = menu->addAction(tr("Extern öffnen"), this, [this]() {
     const QStringList files = CurrentFiles();
@@ -350,6 +353,25 @@ void Window::RenameSheets() {
   dialog.exec();
   // Namen und Zuordnungen können sich geändert haben.
   Search();
+
+}
+
+void Window::SearchOnline() {
+
+  OnlineDialog dialog(settings_, sheet_dir(), LibraryPath(), nullptr, this);
+  dialog.view()->SetDark(settings_.value(kDarkPagesKey, false).toBool());
+  connect(&dialog, &OnlineDialog::SheetDirChosen, this, &Window::SetSheetDir);
+  // Vorhandene Zuordnungen bleiben, neue Noten kommen dazu.
+  connect(&dialog, &OnlineDialog::SheetsAdded, this, [this](const QUrl &song, const QStringList &files) {
+    QStringList all = Assigned(song);
+    for (const QString &file : files) {
+      if (!all.contains(file)) all << file;
+    }
+    if (song == track_.url) CloseFile();
+    Assign(song, all);
+  });
+  if (!track_.url.isEmpty()) dialog.AddTrack({track_.url, track_.title, track_.artist, {}});
+  dialog.exec();
 
 }
 

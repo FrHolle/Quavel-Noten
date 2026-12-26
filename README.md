@@ -41,6 +41,18 @@ Eine Zuordnung gilt für den Speicherort des Liedes. Wird es verschoben oder umb
 | Text (`.txt`, `.tab`), etwa Tabs und Akkorde | ja, bis 1 MB |
 | MusicXML, MuseScore, Guitar Pro | nur extern öffnen |
 
+## Noten online suchen
+
+„Noten“ → „Noten online suchen …“ sucht Noten und Tabs zu einem oder mehreren Liedern.
+Das laufende Lied steht schon in der Liste, weitere kommen aus der Bibliothek, als Musikdateien oder per Ziehen aus Quavel dazu.
+
+- **Freie Noten** zeigt das Programm als Vorschau. „Übernehmen“ legt sie im Notenordner ab und ordnet sie dem Lied zu.
+- **Andere Treffer** öffnen sich im Browser. Eine dort geladene Datei übernimmt „Geladene Datei zuordnen …“.
+
+Gesucht wird nur auf Klick oder mit der Eingabetaste im Suchfeld. An die angekreuzten Quellen gehen dabei Titel und Interpret oder Komponist, dazu Name und Version des Programms.
+Die Quellen sehen auch die IP-Adresse. Musikdateien und Ordner werden nicht übertragen.
+Bei Liedern außerhalb der Bibliothek stammen Titel und Interpret aus dem Dateinamen, beides lässt sich vor der Suche ändern.
+
 ## Noten umbenennen
 
 „Noten“ → „Noten umbenennen …“ schlägt Namen für Dateien vor, die etwa `Scan 0001.pdf` heißen.
@@ -81,7 +93,7 @@ Linux auf x86_64 mit glibc 2.38 oder neuer für das AppImage.
 
 ## Bauen
 
-Benötigt Qt 6.4 (Widgets, DBus, Concurrent) und SQLite 3, zur Laufzeit `poppler-utils`.
+Benötigt Qt 6.4 (Widgets, DBus, Concurrent, Network) und SQLite 3, zur Laufzeit `poppler-utils`.
 Für die Texterkennung beim Umbenennen außerdem `tesseract-ocr` und `tesseract-ocr-deu`, auch neben dem AppImage.
 
     cmake -S . -B build && cmake --build build && ctest --test-dir build

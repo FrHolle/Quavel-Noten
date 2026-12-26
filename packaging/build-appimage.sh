@@ -19,12 +19,16 @@ export QMAKE="${QMAKE:-/usr/lib/qt6/bin/qmake}"
 export EXTRA_PLATFORM_PLUGINS="libqwayland-generic.so;libqwayland-egl.so;libqoffscreen.so"
 export APPIMAGE_EXTRACT_AND_RUN=1 PATH="$TOOLS:$PATH"
 
+# Qt lädt OpenSSL erst zur Laufzeit, linuxdeploy findet es deshalb nicht von selbst.
+LIBS="$(dirname "$(ldconfig -p | sed -n 's/.*libssl\.so\.3 .*x86-64.* => //p' | head -1)")"
+
 cd "$WORK"
 "$TOOLS/linuxdeploy-x86_64.AppImage" --appdir "$WORK/AppDir" \
   --desktop-file "$WORK/AppDir/usr/share/applications/quavel-noten.desktop" \
   --icon-file "$WORK/AppDir/usr/share/icons/hicolor/scalable/apps/quavel-noten.svg" \
   --executable "$(command -v pdfinfo)" --executable "$(command -v pdftoppm)" \
   --executable "$(command -v pdftotext)" \
+  --library "$LIBS/libssl.so.3" --library "$LIBS/libcrypto.so.3" \
   --plugin qt
 
 # Nur Bildformate, die das Programm liest. Jedes weitere Plugin wäre unnötige Angriffsfläche.
@@ -43,6 +47,8 @@ if grep -rlaF -e "$HOME" -e "$SRC" -e "$WORK" -e "/home/" squashfs-root; then
 fi
 
 test -f squashfs-root/usr/share/doc/quavel-noten/COPYING
+test -f squashfs-root/usr/plugins/tls/libqopensslbackend.so
+test -f squashfs-root/usr/lib/libssl.so.3
 
 mkdir -p "$OUT"
 mv -f "$NAME" "$OUT/$NAME"

@@ -51,6 +51,7 @@ class Window : public QMainWindow {
   void ChooseFiles();
   void ChooseSheetDir();
   void RenameSheets();
+  void SearchOnline();
   void ShowAbout();
   QStringList Assigned(const QUrl &song) const;
   QString sheet_dir() const;

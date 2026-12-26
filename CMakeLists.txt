@@ -15,24 +15,27 @@ add_compile_options(-ffile-prefix-map=${CMAKE_SOURCE_DIR}=. -ffile-prefix-map=${
 # Adresse des Quelltexts für "Über", leer lässt die Zeile weg
 set(SOURCE_URL "" CACHE STRING "Adresse des Quelltexts")
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets DBus Concurrent)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets DBus Concurrent Network)
 find_package(Qt6 QUIET COMPONENTS Test)
 find_package(SQLite3 REQUIRED)
 
 add_library(noten STATIC
   src/namematch.cpp src/namematch.h
   src/sheetfinder.cpp src/sheetfinder.h
+  src/onlinedialog.cpp src/onlinedialog.h
+  src/onlinesearch.cpp src/onlinesearch.h
   src/pageimage.cpp src/pageimage.h
   src/playerclient.cpp src/playerclient.h
   src/sheetnamer.cpp src/sheetnamer.h
   src/renamedialog.cpp src/renamedialog.h
   src/sheetview.cpp src/sheetview.h
+  src/songlist.cpp src/songlist.h
   src/textpage.cpp src/textpage.h
   src/theme.cpp src/theme.h
   src/window.cpp src/window.h
 )
 target_include_directories(noten PUBLIC src)
-target_link_libraries(noten PUBLIC Qt6::Widgets Qt6::DBus Qt6::Concurrent SQLite::SQLite3)
+target_link_libraries(noten PUBLIC Qt6::Widgets Qt6::DBus Qt6::Concurrent Qt6::Network SQLite::SQLite3)
 target_compile_definitions(noten PRIVATE SOURCE_URL="${SOURCE_URL}")
 target_compile_options(noten PRIVATE -Wall -Wextra)
 
@@ -47,7 +50,7 @@ install(FILES packaging/quavel-noten.svg DESTINATION share/icons/hicolor/scalabl
 
 if(Qt6Test_FOUND)
   enable_testing()
-  foreach(test noten_test page_test theme_test rename_test)
+  foreach(test noten_test page_test theme_test rename_test online_test)
     add_executable(${test} tests/${test}.cpp)
     target_link_libraries(${test} PRIVATE noten Qt6::Test)
     # Eigener D-Bus, damit der Test nie einen laufenden Player steuert.
