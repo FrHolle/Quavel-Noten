@@ -2,20 +2,39 @@
 
 #include <QAction>
 #include <QComboBox>
+#include <QCryptographicHash>
 #include <QDesktopServices>
+#include <QDir>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QLabel>
+#include <QMenu>
 #include <QToolBar>
+#include <QToolButton>
 #include <QUrl>
+#include <QtConcurrent>
 
-#include "pdfview.h"
-#include "sheetfinder.h"
+#include "sheetview.h"
 
 namespace {
+
 constexpr int kRewindSeconds = 5;
+const QString kSheetDirKey = QStringLiteral("sheet_dir");
+
+// Als Prüfsumme, weil Adressen gestreamter Lieder Zugangsdaten enthalten können.
+QString AssignmentKey(const QUrl &song) {
+  return QStringLiteral("assignments/") + QString::fromLatin1(QCryptographicHash::hash(song.toEncoded(), QCryptographicHash::Sha256).toHex());
 }
 
-Window::Window(QWidget *parent) : QMainWindow(parent), player_(new PlayerClient(this)), view_(new PdfView(this)), files_(new QComboBox(this)), page_label_(new QLabel(this)) {
+}  // namespace
+
+Window::Window(QWidget *parent)
+    : QMainWindow(parent),
+      settings_(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("quavel-noten"), QStringLiteral("quavel-noten")),
+      player_(new PlayerClient(this)),
+      view_(new SheetView(this)),
+      files_(new QComboBox(this)),
+      page_label_(new QLabel(this)) {
 
   setWindowTitle(tr("Quavel Noten"));
   resize(800, 1000);
@@ -25,29 +44,45 @@ Window::Window(QWidget *parent) : QMainWindow(parent), player_(new PlayerClient(
   bar->setMovable(false);
   bar->setContextMenuPolicy(Qt::PreventContextMenu);
 
+  QMenu *menu = new QMenu(this);
+  assign_ = menu->addAction(tr("Dem Lied zuordnen …"), this, &Window::ChooseFiles);
+  unassign_ = menu->addAction(tr("Zuordnung aufheben"), this, [this]() { Assign(track_.url, {}); });
+  open_external_ = menu->addAction(tr("Extern öffnen"), this, [this]() {
+    const int index = files_->currentIndex();
+    if (index >= 0 && index < sheets_.count()) QDesktopServices::openUrl(QUrl::fromLocalFile(sheets_.at(index).files.constFirst()));
+  });
+  menu->addSeparator();
+  menu->addAction(tr("Notenordner wählen …"), this, &Window::ChooseSheetDir);
+  forget_dir_ = menu->addAction(tr("Notenordner nicht mehr verwenden"), this, [this]() { SetSheetDir(QString()); });
+  forget_dir_->setEnabled(!sheet_dir().isEmpty());
+
+  QToolButton *menu_button = new QToolButton(this);
+  menu_button->setText(tr("Noten"));
+  menu_button->setMenu(menu);
+  menu_button->setPopupMode(QToolButton::InstantPopup);
+  menu_button->setFocusPolicy(Qt::NoFocus);
+  bar->addWidget(menu_button);
+  bar->addSeparator();
+
   play_pause_ = bar->addAction(tr("Abspielen"), player_, &PlayerClient::PlayPause);
   play_pause_->setShortcut(Qt::Key_Space);
   rewind_ = bar->addAction(tr("%1 s zurück").arg(kRewindSeconds), this, [this]() { player_->SeekBy(-kRewindSeconds); });
   rewind_->setShortcut(Qt::Key_Backspace);
   bar->addSeparator();
   // Notenpedale melden sich meist als Pfeil- oder Bildtasten.
-  QAction *back = bar->addAction(tr("Zurückblättern"), view_, &PdfView::Back);
+  QAction *back = bar->addAction(tr("Zurückblättern"), view_, &SheetView::Back);
   back->setShortcuts({Qt::Key_PageUp, Qt::Key_Left, Qt::Key_Up});
-  QAction *forward = bar->addAction(tr("Weiterblättern"), view_, &PdfView::Forward);
+  QAction *forward = bar->addAction(tr("Weiterblättern"), view_, &SheetView::Forward);
   forward->setShortcuts({Qt::Key_PageDown, Qt::Key_Right, Qt::Key_Down});
   bar->addWidget(page_label_);
-  bar->addSeparator();
+  QAction *full_screen = bar->addAction(tr("Vollbild"), this, [this]() { setWindowState(windowState() ^ Qt::WindowFullScreen); });
+  full_screen->setShortcut(Qt::Key_F11);
   files_->setFocusPolicy(Qt::NoFocus);
   files_action_ = bar->addWidget(files_);
-  open_external_ = bar->addAction(tr("Extern öffnen"), this, [this]() { QDesktopServices::openUrl(QUrl::fromLocalFile(files_->currentData().toString())); });
 
-  QAction *full_screen = new QAction(tr("Vollbild"), this);
-  full_screen->setShortcut(Qt::Key_F11);
-  connect(full_screen, &QAction::triggered, this, &Window::ToggleFullScreen);
-  bar->addAction(full_screen);
-
-  connect(files_, &QComboBox::currentIndexChanged, this, &Window::SelectFile);
-  connect(view_, &PdfView::PageChanged, this, [this](const int page, const int count) { page_label_->setText(count > 0 ? tr(" Seite %1 von %2 ").arg(page).arg(count) : QString()); });
+  connect(files_, &QComboBox::currentIndexChanged, this, &Window::SelectSheet);
+  connect(&search_, &QFutureWatcher<QList<Sheet>>::finished, this, &Window::SearchFinished);
+  connect(view_, &SheetView::PageChanged, this, [this](const int page, const int count) { page_label_->setText(count > 0 ? tr(" Seite %1 von %2 ").arg(page).arg(count) : QString()); });
 
   const auto set_connected = [this](const bool connected) {
     play_pause_->setEnabled(connected);
@@ -66,49 +101,120 @@ Window::Window(QWidget *parent) : QMainWindow(parent), player_(new PlayerClient(
 
 }
 
+QString Window::sheet_dir() const { return settings_.value(kSheetDirKey).toString(); }
+
+QStringList Window::Assigned(const QUrl &song) const { return settings_.value(AssignmentKey(song)).toStringList(); }
+
 void Window::SetTrack(const Track &track) {
+
+  const bool same_song = track.url == track_.url;
+  track_ = track;
 
   const QString name = track.artist.isEmpty() ? track.title : track.artist + QStringLiteral(" – ") + track.title;
   setWindowTitle(name.isEmpty() ? tr("Quavel Noten") : name + QStringLiteral(" – ") + tr("Quavel Noten"));
 
-  const QStringList sheets = track.url.isLocalFile() ? FindSheets(track.url.toLocalFile()) : QStringList();
+  // Beim selben Lied, etwa nach einer Änderung am Titel, bleibt die Seite stehen, bis das Ergebnis da ist.
+  if (!same_song || track.url.isEmpty()) {
+    sheets_.clear();
+    const QSignalBlocker blocker(files_);
+    files_->clear();
+    files_action_->setVisible(false);
+    open_external_->setEnabled(false);
+    view_->ShowMessage(track.url.isEmpty() ? tr("Kein Lied ausgewählt.") : tr("Noten werden gesucht …"));
+  }
+  assign_->setEnabled(!track.url.isEmpty());
+  Search();
 
-  // Dieselben Dateien, zum Beispiel nach einer Änderung am Titel: Seite behalten.
-  QStringList shown;
-  for (int i = 0; i < files_->count(); ++i) shown << files_->itemData(i).toString();
-  if (!sheets.isEmpty() && sheets == shown) return;
+}
+
+void Window::Search() {
+
+  const QStringList assigned = track_.url.isEmpty() ? QStringList() : Assigned(track_.url);
+  unassign_->setEnabled(!assigned.isEmpty());
+  if (track_.url.isEmpty()) {
+    // Verwirft eine noch laufende Suche.
+    search_.setFuture(QFuture<QList<Sheet>>());
+    return;
+  }
+  const SheetQuery query{track_.url.isLocalFile() ? track_.url.toLocalFile() : QString(), track_.title, track_.artist, sheet_dir(), assigned};
+  search_.setFuture(QtConcurrent::run(FindSheets, query));
+
+}
+
+void Window::SearchFinished() {
+
+  if (track_.url.isEmpty() || search_.future().resultCount() == 0) return;
+
+  const QList<Sheet> sheets = search_.result();
+  if (!sheets.isEmpty() && sheets == sheets_) return;
+  sheets_ = sheets;
 
   {
     const QSignalBlocker blocker(files_);
     files_->clear();
-    for (const QString &sheet : sheets) files_->addItem(QFileInfo(sheet).fileName(), sheet);
+    for (const Sheet &sheet : sheets) {
+      const QString name = QFileInfo(sheet.files.constFirst()).fileName();
+      files_->addItem(sheet.files.count() > 1 ? tr("%1 (%2 Bilder)").arg(name).arg(sheet.files.count()) : name);
+    }
   }
   files_action_->setVisible(sheets.count() > 1);
   open_external_->setEnabled(!sheets.isEmpty());
 
   if (!sheets.isEmpty()) {
-    SelectFile(0);
+    SelectSheet(0);
   }
-  else if (track.url.isEmpty()) {
-    view_->ShowMessage(tr("Kein Lied ausgewählt."));
-  }
-  else if (!track.url.isLocalFile()) {
-    view_->ShowMessage(tr("Für gestreamte Lieder werden keine Noten gesucht."));
+  else if (!Assigned(track_.url).isEmpty()) {
+    view_->ShowMessage(tr("Die zugeordnete Datei „%1“ wurde nicht gefunden.").arg(Assigned(track_.url).constFirst()));
   }
   else {
-    const QString base = QFileInfo(track.url.toLocalFile()).completeBaseName();
-    view_->ShowMessage(tr("Keine Noten gefunden.\n\nLege eine Datei „%1.pdf“ neben das Lied oder in den Unterordner „Noten“.").arg(base));
+    view_->ShowMessage(tr("Keine Noten gefunden.\n\nÜber „Noten“ oben links kannst du dem Lied Dateien zuordnen oder deinen Notenordner wählen."));
   }
 
 }
 
-void Window::SelectFile(const int index) {
+void Window::SelectSheet(const int index) {
 
-  if (index < 0) return;
-  const QString path = files_->itemData(index).toString();
-  if (IsPdf(path)) view_->Open(path);
-  else view_->ShowMessage(tr("„%1“ kann hier noch nicht angezeigt werden.\nMit „Extern öffnen“ startet das passende Programm.").arg(QFileInfo(path).fileName()));
+  if (index < 0 || index >= sheets_.count()) return;
+  const QStringList &files = sheets_.at(index).files;
+  if (IsPdf(files.constFirst()) || IsImage(files.constFirst())) view_->Open(files);
+  else view_->ShowMessage(tr("„%1“ kann hier nicht angezeigt werden.\nMit „Noten“ → „Extern öffnen“ startet das passende Programm.").arg(QFileInfo(files.constFirst()).fileName()));
 
 }
 
-void Window::ToggleFullScreen() { setWindowState(windowState() ^ Qt::WindowFullScreen); }
+void Window::Assign(const QUrl &song, const QStringList &files) {
+
+  if (song.isEmpty()) return;
+  if (files.isEmpty()) settings_.remove(AssignmentKey(song));
+  else settings_.setValue(AssignmentKey(song), files);
+  settings_.sync();
+  if (song == track_.url) Search();
+
+}
+
+void Window::SetSheetDir(const QString &dir) {
+
+  if (dir.isEmpty()) settings_.remove(kSheetDirKey);
+  else settings_.setValue(kSheetDirKey, dir);
+  settings_.sync();
+  forget_dir_->setEnabled(!dir.isEmpty());
+  Search();
+
+}
+
+void Window::ChooseFiles() {
+
+  // Das Lied kann wechseln, während der Dialog offen ist.
+  const Track track = track_;
+  QString dir = sheet_dir();
+  if (dir.isEmpty()) dir = track.url.isLocalFile() ? QFileInfo(track.url.toLocalFile()).absolutePath() : QDir::homePath();
+  const QStringList files = QFileDialog::getOpenFileNames(this, tr("Noten zuordnen: %1").arg(track.title), dir, tr("Noten (%1)").arg(SheetPatterns().join(QLatin1Char(' '))));
+  if (!files.isEmpty()) Assign(track.url, files);
+
+}
+
+void Window::ChooseSheetDir() {
+
+  const QString dir = QFileDialog::getExistingDirectory(this, tr("Notenordner wählen"), sheet_dir().isEmpty() ? QDir::homePath() : sheet_dir());
+  if (!dir.isEmpty()) SetSheetDir(dir);
+
+}

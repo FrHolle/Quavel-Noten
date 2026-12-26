@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Quavel Noten
+Comment=Noten zum laufenden Lied anzeigen
+Exec=quavel-noten
+Icon=quavel-noten
+Terminal=false
+Categories=AudioVideo;Audio;Qt;
