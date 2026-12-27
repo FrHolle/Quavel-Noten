@@ -25,9 +25,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -45,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +51,7 @@ import quavel.noten.OnlineHit
 import quavel.noten.OnlineQuery
 import quavel.noten.OnlineSource
 import quavel.noten.Pages
+import quavel.noten.R
 import quavel.noten.SheetDoc
 import quavel.noten.Track
 
@@ -95,7 +94,7 @@ fun OnlineScreen(state: OnlineState, actions: OnlineActions, view: PageViewState
                 // Auf schmalen Geräten liegt der Treffer über der Liste, zurück führt dann erst zu ihr.
                 val detail = !wide && state.hit != null
                 Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ if (detail) actions.select(null) else actions.close() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
+                    IconButton({ if (detail) actions.select(null) else actions.close() }) { Icon(painterResource(R.drawable.ic_back), "Zurück") }
                     Text("Noten online suchen", style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (wide) {
@@ -128,7 +127,7 @@ private fun SearchPane(state: OnlineState, actions: OnlineActions, modifier: Mod
                     InputChip(
                         true, actions.detach,
                         { Text("Für das Lied: ${state.song.title}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        trailingIcon = { Icon(Icons.Default.Close, "Ohne Lied suchen", Modifier.size(18.dp)) },
+                        trailingIcon = { Icon(painterResource(R.drawable.ic_close), "Ohne Lied suchen", Modifier.size(18.dp)) },
                     )
                 }
                 @Composable

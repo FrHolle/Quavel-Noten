@@ -21,13 +21,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -178,7 +171,7 @@ private fun Transport(state: MainState, actions: MainActions) {
             Icon(painterResource(R.drawable.ic_rewind), "5 Sekunden zurück")
         }
         FilledIconButton(actions.playPause, enabled = state.player.link != Link.MISSING) {
-            if (state.player.playing) Icon(painterResource(R.drawable.ic_pause), "Pause") else Icon(Icons.Default.PlayArrow, "Abspielen")
+            if (state.player.playing) Icon(painterResource(R.drawable.ic_pause), "Pause") else Icon(painterResource(R.drawable.ic_play), "Abspielen")
         }
     }
 }
@@ -187,11 +180,11 @@ private fun Transport(state: MainState, actions: MainActions) {
 private fun Paging(state: MainState, view: PageViewState) {
     if (state.doc == null) return
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(view::back) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Zurückblättern") }
+        IconButton(view::back) { Icon(painterResource(R.drawable.ic_previous), "Zurückblättern") }
         val last = minOf(view.page + view.perView, view.pageCount)
         val now = if (last > view.page + 1) "${view.page + 1}–$last" else "${view.page + 1}"
         Text("$now / ${state.doc.pageCount}", style = MaterialTheme.typography.labelLarge, maxLines = 1)
-        IconButton(view::forward) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Weiterblättern") }
+        IconButton(view::forward) { Icon(painterResource(R.drawable.ic_next), "Weiterblättern") }
     }
 }
 
@@ -214,14 +207,14 @@ private fun Hints(state: MainState, actions: MainActions) {
                 Box {
                     TextButton({ open = true }) {
                         Text("${state.selected + 1} von ${state.sheets.size}")
-                        Icon(Icons.Default.ArrowDropDown, "Andere Noten wählen")
+                        Icon(painterResource(R.drawable.ic_dropdown), "Andere Noten wählen")
                     }
                     DropdownMenu(open, { open = false }) {
                         state.sheets.forEachIndexed { i, other ->
                             DropdownMenuItem(
                                 { Text(if (other.suggested) "Vorschlag: ${other.label}" else other.label) },
                                 { open = false; actions.select(i) },
-                                trailingIcon = { if (i == state.selected) Icon(Icons.Default.Check, "Ausgewählt") },
+                                trailingIcon = { if (i == state.selected) Icon(painterResource(R.drawable.ic_check), "Ausgewählt") },
                             )
                         }
                     }
@@ -249,12 +242,12 @@ private fun Hint(text: String, accent: Boolean, buttons: @Composable () -> Unit)
 private fun Menu(state: MainState, actions: MainActions) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton({ open = true }) { Icon(Icons.Default.MoreVert, "Menü") }
+        IconButton({ open = true }) { Icon(painterResource(R.drawable.ic_more), "Menü") }
         DropdownMenu(open, { open = false }) {
             @Composable
             fun item(text: String, enabled: Boolean = true, checked: Boolean? = null, action: () -> Unit) = DropdownMenuItem(
                 { Text(text) }, { open = false; action() }, enabled = enabled,
-                trailingIcon = if (checked == true) ({ Icon(Icons.Default.Check, "Eingeschaltet") }) else null,
+                trailingIcon = if (checked == true) ({ Icon(painterResource(R.drawable.ic_check), "Eingeschaltet") }) else null,
             )
             val song = !state.player.track.isEmpty
             item("Datei öffnen …", action = actions.openFile)

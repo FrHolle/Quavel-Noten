@@ -5,6 +5,14 @@ package quavel.noten
 import java.text.Normalizer
 import java.util.Locale
 
+/** Längere Namen und Titel werden gekürzt. Dateisysteme erlauben ohnehin nur 255 Zeichen. */
+const val MAX_NAME = 300
+
+private val CONTROL = Regex("\\p{C}")
+
+/** Text aus anderen Apps und Dateien für die Anzeige: eine Zeile ohne Steuerzeichen, begrenzt. */
+fun singleLine(text: String, max: Int) = text.take(max).replace(CONTROL, " ").trim()
+
 /** Eine Datei im Notenordner oder einzeln gewählt. [dir] unterscheidet gleichnamige Dateien in verschiedenen Unterordnern. */
 data class SheetFile(val name: String, val uri: String, val dir: String = "") {
     val suffix: String get() = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
@@ -42,9 +50,9 @@ val NATURAL_ORDER = Comparator<String> { a, b ->
     var i = 0
     var j = 0
     while (i < a.length && j < b.length) {
-        if (a[i].isDigit() && b[j].isDigit()) {
-            val x = a.substring(i).takeWhile { it.isDigit() }
-            val y = b.substring(j).takeWhile { it.isDigit() }
+        if (a[i] in '0'..'9' && b[j] in '0'..'9') {
+            val x = a.substring(i).takeWhile { it in '0'..'9' }
+            val y = b.substring(j).takeWhile { it in '0'..'9' }
             val m = x.trimStart('0')
             val n = y.trimStart('0')
             val order = if (m.length != n.length) m.length - n.length else m.compareTo(n)
@@ -73,9 +81,11 @@ fun findSheets(folder: List<SheetFile>, title: String, artist: String, assigned:
     others.forEach { result += Sheet(listOf(it)) }
     if (title.isBlank()) return result
 
-    val names = setOf(normalized(title), normalized("$artist - $title"))
-    val matcher = NameMatcher(title, artist)
-    val files = folder.filter { it.isSheet }.sortedWith(compareBy(NATURAL_ORDER) { it.name })
+    val song = title.take(MAX_NAME)
+    val person = artist.take(MAX_NAME)
+    val names = setOf(normalized(song), normalized("$person - $song"))
+    val matcher = NameMatcher(song, person)
+    val files = folder.filter { it.isSheet && it.name.length <= MAX_NAME }.sortedWith(compareBy(NATURAL_ORDER) { it.name })
 
     fun group(file: SheetFile, base: String) = "${file.dir}/$base.${file.suffix}"
     val exact = LinkedHashMap<String, MutableList<SheetFile>>()

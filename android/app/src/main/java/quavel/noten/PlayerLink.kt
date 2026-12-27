@@ -4,14 +4,14 @@ package quavel.noten
 
 import android.content.ComponentName
 import android.content.Context
-import androidx.annotation.OptIn
-import androidx.core.content.ContextCompat
-import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.common.util.Util
-import androidx.media3.session.MediaController
-import androidx.media3.session.SessionToken
-import com.google.common.util.concurrent.ListenableFuture
+import android.content.pm.PackageManager
+import android.media.MediaMetadata
+import android.media.browse.MediaBrowser
+import android.media.session.MediaController
+import android.media.session.PlaybackState
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -24,81 +24,101 @@ enum class Link { MISSING, WAITING, CONNECTED }
 
 data class PlayerState(val link: Link = Link.WAITING, val track: Track = Track(), val playing: Boolean = false)
 
-/** Verbindung zum Player der Quavel-App. Sie zeigt anderen Apps nur das laufende Lied und lässt sich steuern. */
+/**
+ * Verbindung zum Player der Quavel-App, mit den Bordmitteln von Android.
+ * Quavel zeigt anderen Apps nur das laufende Lied und lässt sich steuern.
+ */
 class PlayerLink(private val context: Context) {
     private val flow = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = flow
 
-    private var future: ListenableFuture<MediaController>? = null
+    private var browser: MediaBrowser? = null
     private var controller: MediaController? = null
 
-    private val listener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) = update()
+    private val listener = object : MediaController.Callback() {
+        override fun onMetadataChanged(metadata: MediaMetadata?) = update()
+        override fun onPlaybackStateChanged(state: PlaybackState?) = update()
+        override fun onSessionDestroyed() = release()
     }
 
     fun connect() {
-        if (future != null) return
-        val token = try {
-            SessionToken(context, ComponentName(QUAVEL, "$QUAVEL.playback.PlaybackService"))
-        } catch (_: IllegalArgumentException) {
+        if (browser != null) return
+        val service = ComponentName(QUAVEL, "$QUAVEL.playback.PlaybackService")
+        try {
+            context.packageManager.getServiceInfo(service, 0)
+        } catch (_: PackageManager.NameNotFoundException) {
             flow.value = PlayerState(Link.MISSING)
             return
         }
         if (flow.value.link == Link.MISSING) flow.value = PlayerState()
-        val f = MediaController.Builder(context, token).setListener(object : MediaController.Listener {
-            override fun onDisconnected(controller: MediaController) {
-                if (this@PlayerLink.controller === controller) release()
+        var own: MediaBrowser? = null
+        val callback = object : MediaBrowser.ConnectionCallback() {
+            override fun onConnected() {
+                val b = own?.takeIf { it === browser } ?: return
+                controller = MediaController(context, b.sessionToken).also { it.registerCallback(listener, Handler(Looper.getMainLooper())) }
+                update()
             }
-        }).buildAsync()
-        future = f
-        f.addListener({
-            if (future !== f) return@addListener
-            val c = runCatching { f.get() }.getOrNull()
-            if (c == null) {
-                future = null
+
+            override fun onConnectionSuspended() {
+                if (own === browser) release()
+            }
+
+            override fun onConnectionFailed() {
+                if (own !== browser) return
+                release()
                 flow.value = PlayerState()
-                return@addListener
             }
-            controller = c
-            c.addListener(listener)
-            update()
-        }, ContextCompat.getMainExecutor(context))
+        }
+        own = MediaBrowser(context, service, callback, null)
+        browser = own
+        own.connect()
     }
 
     /** Das Lied bleibt bekannt, damit die Noten nach dem Zurückkehren nicht neu aufgebaut werden. */
     fun release() {
-        controller?.removeListener(listener)
+        controller?.unregisterCallback(listener)
         controller = null
-        future?.let(MediaController::releaseFuture)
-        future = null
-        flow.value = flow.value.copy(link = Link.WAITING, playing = false)
+        browser?.disconnect()
+        browser = null
+        if (flow.value.link != Link.MISSING) flow.value = flow.value.copy(link = Link.WAITING, playing = false)
     }
 
-    @OptIn(UnstableApi::class)
     private fun update() {
         val c = controller ?: return
-        val item = c.currentMediaItem
-        val meta = c.mediaMetadata
-        flow.value = PlayerState(
-            Link.CONNECTED,
-            if (item == null) Track() else Track(item.mediaId, (meta.title ?: item.mediaMetadata.title ?: "").toString(), (meta.artist ?: item.mediaMetadata.artist ?: "").toString()),
-            !Util.shouldShowPlayButton(c),
-        )
+        flow.value = PlayerState(Link.CONNECTED, c.metadata?.let(::track) ?: Track(), isPlaying(c.playbackState))
     }
 
-    @OptIn(UnstableApi::class)
     fun playPause() {
         // Wurde Quavel inzwischen beendet, stellt der Knopf die Verbindung wieder her. Von selbst soll es nicht neu starten.
-        controller?.let(Util::handlePlayPauseButtonAction) ?: connect()
+        val c = controller ?: return connect()
+        if (isPlaying(c.playbackState)) c.transportControls.pause() else c.transportControls.play()
     }
 
     fun rewind() {
         val c = controller ?: return
-        if (c.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) c.seekTo((c.currentPosition - REWIND_S * 1000).coerceAtLeast(0))
+        val now = c.playbackState ?: return
+        if (now.position < 0) return
+        // Gemeldet wird die Stelle beim letzten Wechsel, bis jetzt ist sie weitergelaufen.
+        val since = if (now.state == PlaybackState.STATE_PLAYING) SystemClock.elapsedRealtime() - now.lastPositionUpdateTime else 0
+        c.transportControls.seekTo((now.position + (since * now.playbackSpeed).toLong() - REWIND_S * 1000).coerceAtLeast(0))
     }
 
     companion object {
         const val QUAVEL = "strawberrytag.android"
         const val REWIND_S = 5
+
+        fun track(meta: MediaMetadata): Track {
+            fun text(key: String) = meta.getText(key)?.let { singleLine(it.toString(), MAX_NAME) }.orEmpty()
+            return Track(
+                meta.getString(MediaMetadata.METADATA_KEY_MEDIA_ID).orEmpty().take(MAX_NAME),
+                text(MediaMetadata.METADATA_KEY_TITLE).ifEmpty { text(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) },
+                text(MediaMetadata.METADATA_KEY_ARTIST),
+            )
+        }
+
+        fun isPlaying(state: PlaybackState?) = when (state?.state) {
+            PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING, PlaybackState.STATE_CONNECTING -> true
+            else -> false
+        }
     }
 }

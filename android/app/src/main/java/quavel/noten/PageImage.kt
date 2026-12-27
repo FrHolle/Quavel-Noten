@@ -2,6 +2,7 @@
 
 package quavel.noten
 
+import android.graphics.Bitmap
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
@@ -23,6 +24,10 @@ object PageImage {
         val target = min(width.toDouble(), min(MAX_HEIGHT / ratio, sqrt(MAX_PIXELS / ratio)))
         return max(1, target.toInt()) to (target * ratio).toInt().coerceIn(1, MAX_HEIGHT)
     }
+
+    /** Hält sich ein geliefertes Bild an die Grenzen von [size]? */
+    fun isPage(bitmap: Bitmap, width: Int) = bitmap.config == Bitmap.Config.ARGB_8888 && bitmap.width in 1..width && bitmap.height in 1..MAX_HEIGHT &&
+        bitmap.width.toLong() * bitmap.height <= MAX_PIXELS * 1.01
 
     private const val PAPER = 0.118f // #1e1e1e
     private const val INK = 0.95f

@@ -244,7 +244,7 @@ class NameMatcher(title: String, artist: String) {
 
         /** Titel ohne Zusätze wie "(Live)" oder "- 2011 Remaster". Zusätze mit Nummern bleiben, sie unterscheiden Stücke. */
         private fun withoutSuffix(text: String): String {
-            var title = text.take(500)
+            var title = text.take(MAX_NAME)
             while (true) {
                 val brackets = BRACKETS.matchEntire(title)
                 val match = brackets ?: DASH.matchEntire(title) ?: return title

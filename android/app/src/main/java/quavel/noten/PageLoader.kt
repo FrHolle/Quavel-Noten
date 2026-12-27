@@ -21,11 +21,21 @@ import android.system.OsConstants
 import android.util.LruCache
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Ein geöffnetes Notenblatt. [text] ist bei Textdateien gefüllt und enthält dann die Seiten. */
@@ -45,6 +55,11 @@ class PageLoader(private val context: Context) : Pages {
     }
     private val lock = Mutex()
 
+    init {
+        // Reste, falls Android die App mitten im Kopieren beendet hat.
+        context.cacheDir.listFiles { file -> file.name.startsWith("seite") && file.name.endsWith(".tmp") }?.forEach { it.delete() }
+    }
+
     private var connection: ServiceConnection? = null
     private var service = CompletableDeferred<IPageRenderer>()
 
@@ -60,7 +75,10 @@ class PageLoader(private val context: Context) : Pages {
                 override fun onBindingDied(name: ComponentName) = drop(this)
             }
             connection = c
-            context.bindService(Intent(context, RenderService::class.java), c, Context.BIND_AUTO_CREATE)
+            if (!context.bindService(Intent(context, RenderService::class.java), c, Context.BIND_AUTO_CREATE)) {
+                drop(c)
+                return null
+            }
         }
         return withTimeoutOrNull(10_000) { service.await() }
     }
@@ -77,13 +95,45 @@ class PageLoader(private val context: Context) : Pages {
         cache.evictAll()
     }
 
-    private suspend fun <T> call(file: SheetFile, work: (IPageRenderer, ParcelFileDescriptor) -> T): T? = lock.withLock {
-        val renderer = withContext(Dispatchers.Main.immediate) { renderer() } ?: return@withLock null
+    // Unabhängig vom Aufrufer: Lesen aus anderen Apps lässt sich nicht unterbrechen und darf niemanden aufhalten.
+    private val reading = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun openInTime(file: SheetFile): ParcelFileDescriptor? {
+        val job = reading.async { open(file) }
         try {
-            withContext(Dispatchers.IO) { open(file)?.use { work(renderer, it) } }
-        } catch (_: RemoteException) {
-            withContext(Dispatchers.Main.immediate) { connection?.let(::drop) }
-            null
+            return withTimeout(READ_TIMEOUT_MS) { job.await() }
+        } catch (e: CancellationException) {
+            // Kommt die Datei später doch noch, wird sie gleich wieder geschlossen.
+            job.invokeOnCompletion { if (it == null) runCatching { job.getCompleted()?.close() } }
+            if (e is TimeoutCancellationException) return null
+            throw e
+        }
+    }
+
+    private suspend fun <T> call(file: SheetFile, work: (IPageRenderer, ParcelFileDescriptor) -> T): T? = openInTime(file)?.use { fd ->
+        lock.withLock {
+            val renderer = withContext(Dispatchers.Main.immediate) { renderer() } ?: return@withLock null
+            coroutineScope {
+                // Der Dienst beendet sich nach 20 Sekunden selbst, das hier ist die zweite Sicherung.
+                val guard = launch(Dispatchers.Main.immediate) {
+                    delay(RENDER_TIMEOUT_MS)
+                    connection?.let(::drop)
+                }
+                try {
+                    withContext(Dispatchers.IO) { work(renderer, fd) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: RemoteException) {
+                    withContext(Dispatchers.Main.immediate) { connection?.let(::drop) }
+                    null
+                } catch (_: RuntimeException) {
+                    // Auch Fehler im Dienst kommen hier an.
+                    null
+                } finally {
+                    guard.cancel()
+                }
+            }
         }
     }
 
@@ -118,15 +168,19 @@ class PageLoader(private val context: Context) : Pages {
     suspend fun open(files: List<SheetFile>): SheetDoc? {
         val first = files.first()
         return when {
-            first.isText -> withContext(Dispatchers.IO) {
-                val data = try {
-                    context.contentResolver.openInputStream(Uri.parse(first.uri))?.use { readLimited(it, TextPages.MAX_BYTES) }
-                } catch (_: IOException) {
-                    null
-                } catch (_: RuntimeException) {
-                    null
+            first.isText -> {
+                val job = reading.async {
+                    try {
+                        context.contentResolver.openInputStream(Uri.parse(first.uri))?.use { readLimited(it, TextPages.MAX_BYTES) }
+                    } catch (_: IOException) {
+                        null
+                    } catch (_: RuntimeException) {
+                        null
+                    }
                 }
-                data?.let(TextPages::split)?.takeIf { it.isNotEmpty() }?.let { SheetDoc(files, it.size, it) }
+                val data = withTimeoutOrNull(READ_TIMEOUT_MS) { job.await() } ?: return null
+                val pages = withContext(Dispatchers.Default) { TextPages.split(data) }
+                if (pages.isEmpty()) null else SheetDoc(files, pages.size, pages)
             }
             first.isPdf -> call(first) { renderer, fd -> renderer.pageCount(fd) }?.takeIf { it > 0 }?.let { SheetDoc(files, it) }
             else -> SheetDoc(files, files.size)
@@ -141,7 +195,7 @@ class PageLoader(private val context: Context) : Pages {
         cache[key]?.let { return it }
         val light = cache[key.copy(dark = false)] ?: (
             if (doc.text.isNotEmpty()) withContext(Dispatchers.Default) { drawText(doc.text, page, width) }
-            else call(file) { renderer, fd -> renderer.render(fd, pdf, if (pdf) page else 0, width) }
+            else call(file) { renderer, fd -> renderer.render(fd, pdf, if (pdf) page else 0, width) }?.takeIf { PageImage.isPage(it, width) }
             ) ?: return null
         val result = if (dark) withContext(Dispatchers.Default) { darkened(light) } else light
         cache.put(key, result)
@@ -162,6 +216,8 @@ class PageLoader(private val context: Context) : Pages {
     }
 
     companion object {
+        private const val READ_TIMEOUT_MS = 60_000L
+        private const val RENDER_TIMEOUT_MS = 25_000L
         private const val MAX_COPY = 300 shl 20
         private const val MARGIN = 4 // Rand in Zeichenbreiten
 

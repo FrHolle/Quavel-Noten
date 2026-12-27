@@ -125,7 +125,7 @@ object OnlineSearch {
             OnlineSource.MUTOPIA -> parseMutopia(data)
             OnlineSource.IMSLP -> parseImslp(data)
             OnlineSource.SONGSTERR -> parseSongsterr(data)
-        }
+        }?.distinctBy { it.page }
     } catch (_: JSONException) {
         null
     } catch (_: StackOverflowError) {

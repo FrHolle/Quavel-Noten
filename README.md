@@ -94,6 +94,7 @@ Sehr große oder extrem schmale Seiten werden verkleinert dargestellt.
 
 Die App liegt im Ordner `android/` und läuft ab Android 11. Sie verbindet sich mit der Quavel-App auf demselben Gerät
 und braucht keine Berechtigung für Dateien oder Musik: Gelesen wird nur, was du im Auswahlfenster von Android freigibst.
+Google-Dienste sind nicht nötig, und außer AndroidX und Kotlin enthält sie keine weiteren Bibliotheken.
 
 - **Noten finden:** Notenordner mit Unterordnern, feste Zuordnungen, genaue Treffer und Vorschläge wie am Rechner.
   Den Ordner des Liedes kennt die App nicht, dort sucht sie deshalb nicht.

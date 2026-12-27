@@ -58,6 +58,13 @@ fun safeName(name: String): String {
     return safe.trim()
 }
 
+/** Name für Anzeige und Vergleich, die Endung bleibt erhalten. */
+fun shortName(name: String): String {
+    if (name.length <= 255) return singleLine(name, 255)
+    val suffix = name.takeLast(20).substringAfterLast('.', "")
+    return singleLine(name, 200) + if (suffix.isEmpty()) "" else "." + singleLine(suffix, 20)
+}
+
 /** Zugriff auf Dateien und Ordner, die der Nutzer im Auswahlfenster von Android freigegeben hat. */
 class Files(private val context: Context) {
     private val resolver: ContentResolver get() = context.contentResolver
@@ -89,7 +96,7 @@ class Files(private val context: Context) {
                             if (seen.add(id)) dirs += id
                             continue
                         }
-                        val file = SheetFile(cursor.getString(1) ?: continue, DocumentsContract.buildDocumentUriUsingTree(tree, id).toString(), dir)
+                        val file = SheetFile(shortName(cursor.getString(1) ?: continue), DocumentsContract.buildDocumentUriUsingTree(tree, id).toString(), dir)
                         if (file.isSheet) files += file
                     }
                     true
@@ -108,7 +115,7 @@ class Files(private val context: Context) {
             resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                 if (!cursor.moveToFirst()) return@use null
                 val name = cursor.getString(0) ?: return@use null
-                SheetFile(withSuffix(name, resolver.getType(uri)), uri.toString())
+                SheetFile(withSuffix(shortName(name), resolver.getType(uri)), uri.toString())
             }
         } catch (_: RuntimeException) {
             null

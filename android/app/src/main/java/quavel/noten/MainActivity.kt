@@ -199,7 +199,7 @@ class MainActivity : ComponentActivity() {
                     Text(
                         "Zeigt die Noten zum Lied, das gerade in Quavel läuft.\n\n" +
                             "Freie Software unter der GNU General Public License, Version 3 oder neuer, ohne jede Gewährleistung.\n\n" +
-                            "Verwendet AndroidX, Media3 und Kotlin (Apache-Lizenz 2.0).",
+                            "Verwendet AndroidX und Kotlin (Apache-Lizenz 2.0).",
                     )
                 },
             )
