@@ -7,6 +7,7 @@
 - Zwei Seiten nebeneinander auf Tablets im Querformat, Vergrößern, Vollbild und Blättern mit Notenpedal
 - Online-Suche mit Vorschau und Übernehmen in den Notenordner
 - Helles und dunkles Design, dunkle Notenblätter
+- Merkt sich Noten und Seite, wenn Android die App im Hintergrund beendet
 - Läuft ohne Google-Dienste und mit wenigen Bibliotheken
 
 ## 0.6.1 (27.12.2026)

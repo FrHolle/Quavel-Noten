@@ -95,16 +95,29 @@ Sehr große oder extrem schmale Seiten werden verkleinert dargestellt.
 Die App liegt im Ordner `android/` und läuft ab Android 11. Sie verbindet sich mit der Quavel-App auf demselben Gerät
 und braucht keine Berechtigung für Dateien oder Musik: Gelesen wird nur, was du im Auswahlfenster von Android freigibst.
 Google-Dienste sind nicht nötig, und außer AndroidX und Kotlin enthält sie keine weiteren Bibliotheken.
+Eine fertige APK gibt es noch nicht zum Herunterladen, die App wird vorerst [selbst gebaut](#android-app-bauen).
+
+So geht es los:
+
+1. In der Quavel-App (ab 0.7.0) ein Lied abspielen und Quavel Noten öffnen. Oben stehen Titel und Interpret.
+2. „Notenordner wählen“ und den Ordner mit den Noten freigeben. Android lässt den Hauptordner des Speichers und `Download`
+   nicht zu, ein eigener Ordner wie `Documents/Noten` geht.
+3. Steht „Vorschlag“ über den Noten, ordnet „Passt“ sie dem Lied fest zu. Gibt es mehrere, zeigt „1 von 2“ die Auswahl.
 
 - **Noten finden:** Notenordner mit Unterordnern, feste Zuordnungen, genaue Treffer und Vorschläge wie am Rechner.
   Den Ordner des Liedes kennt die App nicht, dort sucht sie deshalb nicht.
 - **Zuordnungen** gelten für Interpret und Titel, nicht für den Speicherort.
+- **Steuern:** Abspielen, Pause und 5 Sekunden zurück wirken in Quavel. „Abspielen“ startet auch ein beendetes Quavel.
 - **Blättern:** am Rand tippen, wischen oder ein Notenpedal mit Pfeil- oder Bildtasten. Doppeltippen und Spreizen vergrößern,
   Tippen in der Mitte schaltet das Vollbild um. Der Bildschirm bleibt an, solange Noten zu sehen sind.
+  Beendet Android die App im Hintergrund, zeigt sie danach wieder dieselben Noten und dieselbe Seite.
 - **Tablets:** im Querformat zwei Seiten nebeneinander, bei der Online-Suche Treffer und Vorschau nebeneinander.
 - **Online-Suche:** für das laufende Lied oder mit eigener Eingabe, ein Lied nach dem anderen.
-- **Einzelne Dateien:** über das Menü oder aus anderen Apps mit „Öffnen mit“ (PDF).
+- **Einzelne Dateien:** über das Menü oder aus anderen Apps mit „Öffnen mit“ (PDF). „Zum Lied“ führt zurück.
+- **Darstellung:** Design und dunkle Notenblätter stehen im Menü.
 - **Nicht enthalten:** Noten umbenennen und die Anzeige von TIFF-Bildern.
+
+### Android-App bauen
 
 Bauen mit JDK 17 und dem Android SDK, die Tests brauchen kein Gerät:
 
