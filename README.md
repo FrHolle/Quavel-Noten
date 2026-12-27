@@ -1,7 +1,8 @@
 # Quavel Noten
 
 Zeigt die Noten zum Lied, das gerade in Quavel läuft, und wechselt beim nächsten Lied mit.
-Eigenständiges Programm, verbunden über MPRIS2 (Linux). An Quavel selbst ist nichts zu ändern.
+Eigenständiges Programm für Linux, verbunden über MPRIS2, und als App für Android-Telefone und -Tablets. An Quavel selbst ist nichts zu ändern.
+Die folgenden Abschnitte beschreiben das Linux-Programm, Unterschiede der App stehen unter [Android](#android).
 
 [Quavel](https://github.com/FrHolle/Quavel) startet es ab Version 5.5.0 auch über „Werkzeuge“ → „Noten öffnen“.
 Dazu muss das Programm installiert sein oder das AppImage ausführbar im Ordner `Applications` im persönlichen Ordner liegen,
@@ -89,9 +90,30 @@ Sehr große oder extrem schmale Seiten werden verkleinert dargestellt.
 | Rücktaste | 5 Sekunden zurück |
 | F11 | Vollbild |
 
+## Android
+
+Die App liegt im Ordner `android/` und läuft ab Android 11. Sie verbindet sich mit der Quavel-App auf demselben Gerät
+und braucht keine Berechtigung für Dateien oder Musik: Gelesen wird nur, was du im Auswahlfenster von Android freigibst.
+
+- **Noten finden:** Notenordner mit Unterordnern, feste Zuordnungen, genaue Treffer und Vorschläge wie am Rechner.
+  Den Ordner des Liedes kennt die App nicht, dort sucht sie deshalb nicht.
+- **Zuordnungen** gelten für Interpret und Titel, nicht für den Speicherort.
+- **Blättern:** am Rand tippen, wischen oder ein Notenpedal mit Pfeil- oder Bildtasten. Doppeltippen und Spreizen vergrößern,
+  Tippen in der Mitte schaltet das Vollbild um. Der Bildschirm bleibt an, solange Noten zu sehen sind.
+- **Tablets:** im Querformat zwei Seiten nebeneinander, bei der Online-Suche Treffer und Vorschau nebeneinander.
+- **Online-Suche:** für das laufende Lied oder mit eigener Eingabe, ein Lied nach dem anderen.
+- **Einzelne Dateien:** über das Menü oder aus anderen Apps mit „Öffnen mit“ (PDF).
+- **Nicht enthalten:** Noten umbenennen und die Anzeige von TIFF-Bildern.
+
+Bauen mit JDK 17 und dem Android SDK, die Tests brauchen kein Gerät:
+
+    cd android && ./gradlew testDebugUnitTest assembleRelease
+
+Der Release-Build ist vorerst mit dem Android-Testschlüssel des eigenen Rechners signiert.
+
 ## Herunterladen
 
-Das AppImage liegt unter [Releases](https://github.com/FrHolle/Quavel-Noten/releases).
+Das AppImage für Linux liegt unter [Releases](https://github.com/FrHolle/Quavel-Noten/releases).
 Nach dem Herunterladen ausführbar machen und starten.
 
 ## Anforderungen

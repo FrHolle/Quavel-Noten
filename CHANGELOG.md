@@ -1,5 +1,13 @@
 # Changelog
 
+## Android 0.6.1
+
+- Erste Fassung der App für Android-Telefone und -Tablets, auf dem Stand von Quavel Noten 0.6.1
+- Zeigt die Noten zum laufenden Lied der Quavel-App, mit Notenordner, Zuordnungen und Vorschlägen
+- Zwei Seiten nebeneinander auf Tablets im Querformat, Vergrößern, Vollbild und Blättern mit Notenpedal
+- Online-Suche mit Vorschau und Übernehmen in den Notenordner
+- Helles und dunkles Design, dunkle Notenblätter
+
 ## 0.6.1 (27.12.2026)
 
 - Online-Suche: Titel, Interpret und Komponist lassen sich auch ohne Lied in der Liste eintippen, übernommene Noten landen dann im Notenordner

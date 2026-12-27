@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wie packaging/quavel-noten.svg, verkleinert auf den sichtbaren Bereich. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="466" android:viewportHeight="466">
+    <group android:translateX="105" android:translateY="105">
+        <path android:fillColor="#FFFFFF" android:pathData="M54,16h148a14,14 0 0 1 14,14v196a14,14 0 0 1 -14,14h-148a14,14 0 0 1 -14,-14v-196a14,14 0 0 1 14,-14z" />
+        <path android:strokeColor="#9FB0BA" android:strokeWidth="4" android:pathData="M60,76h136M60,100h136M60,124h136M60,148h136M60,172h136" />
+        <path android:strokeColor="#2F4858" android:strokeWidth="10" android:strokeLineJoin="round" android:pathData="M104,172V78l64,-16v94" />
+        <group android:rotation="-18" android:pivotX="88" android:pivotY="174">
+            <path android:fillColor="#2F4858" android:pathData="M67,174a21,15 0 1 0 42,0a21,15 0 1 0 -42,0z" />
+        </group>
+        <group android:rotation="-18" android:pivotX="152" android:pivotY="158">
+            <path android:fillColor="#2F4858" android:pathData="M131,158a21,15 0 1 0 42,0a21,15 0 1 0 -42,0z" />
+        </group>
+    </group>
+</vector>
