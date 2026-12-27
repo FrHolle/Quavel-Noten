@@ -151,7 +151,7 @@ private fun SearchPane(state: OnlineState, actions: OnlineActions, modifier: Mod
                         CircularProgressIndicator(Modifier.size(24.dp))
                         Text("Die Quellen werden gefragt …")
                     }
-                } else if (state.searched && state.hits.isEmpty()) {
+                } else if (state.searched && state.hits.isEmpty() && state.errors.size < state.sources.count { it.value }) {
                     Text(
                         "Nichts gefunden. Oft hilft ein kürzerer Titel, bei Klassik der Komponist und die Werknummer statt des Interpreten." +
                             if (state.sources[OnlineSource.SONGSTERR] == true) "" else " Tabs zu aktuellen Liedern findet Songsterr, die Quelle lässt sich oben einschalten.",

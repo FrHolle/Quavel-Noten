@@ -35,8 +35,9 @@ class PageViewState {
     val hasBack: Boolean get() = page > 0
     val hasForward: Boolean get() = page + perView < pageCount
 
-    fun reset() {
-        page = 0
+    /** Neue Noten, auf Wunsch gleich ab der Seite [start]. */
+    fun reset(start: Int = 0) {
+        page = start.coerceAtLeast(0)
         pageCount = 0
         scale = 1f
         x = 0f
@@ -49,12 +50,13 @@ class PageViewState {
         pageCount = count
         width = viewWidth
         height = viewHeight
+        page = page.coerceAtMost((count - 1).coerceAtLeast(0))
         if (perView != pagesPerView) {
             perView = pagesPerView
-            // Zu zweit steht links immer eine ungerade Seitenzahl.
-            page -= page % pagesPerView
             scale = 1f
         }
+        // Zu zweit steht links immer eine ungerade Seitenzahl.
+        page -= page % perView
         moveTo(x, y)
     }
 

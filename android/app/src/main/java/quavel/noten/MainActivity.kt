@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) open(intent)
+        if (savedInstanceState == null) open(intent) else model.restore(savedInstanceState)
         setContent {
             val dark = isDark(model.theme)
             LaunchedEffect(dark) {
@@ -73,6 +73,11 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         model.start()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        model.save(outState)
     }
 
     override fun onStop() {

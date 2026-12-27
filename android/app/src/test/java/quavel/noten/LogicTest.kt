@@ -163,4 +163,21 @@ class LogicTest {
         assertEquals(Settings.key(Track("1", "Lied", "Test")), Settings.key(Track("2", "lied ", "Test")))
         assertTrue(Settings.key(Track("1", "", "")) != Settings.key(Track("2", "", "")))
     }
+
+    @Test
+    fun resumedPage() {
+        val view = PageViewState()
+        view.reset(3)
+        view.layout(5, 1000f, 1000f, 1)
+        assertEquals(3, view.page)
+        // Inzwischen zwei Seiten nebeneinander, oder die Datei ist kürzer geworden
+        view.reset(3)
+        view.layout(5, 2000f, 1000f, 2)
+        assertEquals(2, view.page)
+        view.reset(9)
+        view.layout(4, 2000f, 1000f, 2)
+        assertEquals(2, view.page)
+        view.reset()
+        assertEquals(0, view.page)
+    }
 }

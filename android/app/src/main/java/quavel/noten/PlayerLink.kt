@@ -34,6 +34,7 @@ class PlayerLink(private val context: Context) {
 
     private var browser: MediaBrowser? = null
     private var controller: MediaController? = null
+    private var playWhenConnected = false
 
     private val listener = object : MediaController.Callback() {
         override fun onMetadataChanged(metadata: MediaMetadata?) = update()
@@ -57,6 +58,8 @@ class PlayerLink(private val context: Context) {
                 val b = own?.takeIf { it === browser } ?: return
                 controller = MediaController(context, b.sessionToken).also { it.registerCallback(listener, Handler(Looper.getMainLooper())) }
                 update()
+                if (playWhenConnected) controller?.transportControls?.play()
+                playWhenConnected = false
             }
 
             override fun onConnectionSuspended() {
@@ -80,6 +83,7 @@ class PlayerLink(private val context: Context) {
         controller = null
         browser?.disconnect()
         browser = null
+        playWhenConnected = false
         if (flow.value.link != Link.MISSING) flow.value = flow.value.copy(link = Link.WAITING, playing = false)
     }
 
@@ -89,8 +93,13 @@ class PlayerLink(private val context: Context) {
     }
 
     fun playPause() {
-        // Wurde Quavel inzwischen beendet, stellt der Knopf die Verbindung wieder her. Von selbst soll es nicht neu starten.
-        val c = controller ?: return connect()
+        // Wurde Quavel inzwischen beendet, startet der Knopf es neu. Von selbst soll es nicht neu starten.
+        val c = controller
+        if (c == null) {
+            connect()
+            playWhenConnected = browser != null
+            return
+        }
         if (isPlaying(c.playbackState)) c.transportControls.pause() else c.transportControls.play()
     }
 

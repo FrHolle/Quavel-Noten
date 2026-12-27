@@ -12,7 +12,7 @@ android {
         // Wie die Quavel-App
         minSdk = 30
         targetSdk = 37
-        versionCode = 2
+        versionCode = 3
         versionName = "0.6.1"
     }
 

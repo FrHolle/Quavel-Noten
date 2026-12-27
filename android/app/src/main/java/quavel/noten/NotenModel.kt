@@ -4,6 +4,7 @@ package quavel.noten
 
 import android.app.Application
 import android.net.Uri
+import android.os.Bundle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +22,10 @@ import quavel.noten.ui.PageViewState
 
 /** Was statt Noten zu sehen ist. */
 enum class Notice { NONE, LOADING, NO_PLAYER, WAITING, NO_TRACK, SEARCHING, NOTHING, MISSING_FILE, FOLDER_LOST, EXTERNAL, UNREADABLE }
+
+private const val KEY_SHEET = "sheet"
+private const val KEY_PAGE = "page"
+private const val KEY_OPENED = "opened"
 
 class NotenModel(app: Application) : AndroidViewModel(app) {
     val settings = Settings(app)
@@ -64,6 +69,10 @@ class NotenModel(app: Application) : AndroidViewModel(app) {
     private var openJob: Job? = null
     private var shownFiles: List<SheetFile> = emptyList()
 
+    /** Noten, die vor dem Beenden durch Android zu sehen waren, und ihre Seite. */
+    private var resume: Pair<String, Int>? = null
+    private var fresh = true
+
     val current: Sheet? get() = opened?.let { Sheet(listOf(it)) } ?: sheets.getOrNull(selected)
     val notice: Notice get() = if (current != null) docNotice else songNotice
 
@@ -72,13 +81,32 @@ class NotenModel(app: Application) : AndroidViewModel(app) {
             link.state.collect { state ->
                 val before = player
                 player = state
-                if (state.track != before.track) trackChanged()
+                if (state.track != before.track) {
+                    if (!before.track.isEmpty) resume = null
+                    trackChanged()
+                }
                 else if (state.link != before.link) updateSongNotice()
             }
         }
     }
 
+    fun save(state: Bundle) {
+        // Noch nicht wieder gefundene Noten bleiben gemerkt.
+        val (uri, page) = resume ?: current?.let { it.files.first().uri to view.page } ?: return
+        state.putString(KEY_SHEET, uri)
+        state.putInt(KEY_PAGE, page)
+        state.putString(KEY_OPENED, opened?.uri)
+    }
+
+    /** Nur nach einem Neustart der App nötig, beim Drehen lebt alles weiter. */
+    fun restore(state: Bundle) {
+        if (!fresh) return
+        resume = state.getString(KEY_SHEET)?.let { it to state.getInt(KEY_PAGE) }
+        state.getString(KEY_OPENED)?.let { openFile(Uri.parse(it)) }
+    }
+
     fun start() {
+        fresh = false
         link.connect()
         // Neue Dateien im Notenordner sollen nach der Rückkehr ohne Zutun auftauchen.
         if (sheetDir != null && System.nanoTime() - folderTime > FOLDER_AGE_NS) loadFolder()
@@ -150,6 +178,8 @@ class NotenModel(app: Application) : AndroidViewModel(app) {
                 val index = found.indexOfFirst { it.files == keep }
                 sheets = found
                 selected = if (index > 0 && assigned.isEmpty()) index else 0
+                val last = found.indexOfFirst { it.files.first().uri == resume?.first }
+                if (last >= 0) selected = last
             }
             updateSongNotice()
             showCurrent()
@@ -158,6 +188,7 @@ class NotenModel(app: Application) : AndroidViewModel(app) {
 
     fun select(index: Int) {
         if (index !in sheets.indices) return
+        resume = null
         selected = index
         showCurrent()
     }
@@ -170,7 +201,9 @@ class NotenModel(app: Application) : AndroidViewModel(app) {
         shownFiles = wanted
         openJob?.cancel()
         doc = null
-        view.reset()
+        val last = resume?.takeIf { it.first == wanted.firstOrNull()?.uri }
+        if (last != null) resume = null
+        view.reset(last?.second ?: 0)
         if (sheet == null) return
         if (!wanted.first().isShown) {
             docNotice = Notice.EXTERNAL
