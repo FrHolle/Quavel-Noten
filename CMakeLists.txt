@@ -20,6 +20,7 @@ find_package(Qt6 QUIET COMPONENTS Test)
 find_package(SQLite3 REQUIRED)
 
 add_library(noten STATIC
+  src/appicon.cpp src/appicon.h
   src/namematch.cpp src/namematch.h
   src/sheetfinder.cpp src/sheetfinder.h
   src/onlinedialog.cpp src/onlinedialog.h
@@ -34,6 +35,8 @@ add_library(noten STATIC
   src/theme.cpp src/theme.h
   src/window.cpp src/window.h
 )
+qt_add_resources(noten appicon PREFIX /icons BASE packaging
+  FILES packaging/quavel-noten.svg packaging/quavel-noten-klein.svg)
 target_include_directories(noten PUBLIC src)
 target_link_libraries(noten PUBLIC Qt6::Widgets Qt6::DBus Qt6::Concurrent Qt6::Network SQLite::SQLite3)
 target_compile_definitions(noten PRIVATE SOURCE_URL="${SOURCE_URL}")
@@ -47,10 +50,14 @@ install(FILES COPYING DESTINATION share/doc/quavel-noten)
 install(TARGETS quavel-noten RUNTIME DESTINATION bin)
 install(FILES packaging/quavel-noten.desktop DESTINATION share/applications)
 install(FILES packaging/quavel-noten.svg DESTINATION share/icons/hicolor/scalable/apps)
+# Vereinfachte Fassung für kleine Größen
+foreach(size 16 22 24 32)
+  install(FILES packaging/quavel-noten-klein.svg DESTINATION share/icons/hicolor/${size}x${size}/apps RENAME quavel-noten.svg)
+endforeach()
 
 if(Qt6Test_FOUND)
   enable_testing()
-  foreach(test noten_test page_test theme_test rename_test online_test)
+  foreach(test noten_test page_test theme_test rename_test online_test icon_test)
     add_executable(${test} tests/${test}.cpp)
     target_link_libraries(${test} PRIVATE noten Qt6::Test)
     # Eigener D-Bus, damit der Test nie einen laufenden Player steuert.
