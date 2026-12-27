@@ -1,6 +1,6 @@
 # Changelog
 
-## Unveröffentlicht
+## 0.6.1 (27.12.2026)
 
 - Online-Suche: Titel, Interpret und Komponist lassen sich auch ohne Lied in der Liste eintippen, übernommene Noten landen dann im Notenordner
 
