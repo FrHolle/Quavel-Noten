@@ -8,7 +8,7 @@ import kotlin.math.min
 
 /**
  * Vergleicht Notendateinamen ungefähr mit einem Lied. Im Zweifel lieber kein Treffer als falsche Noten:
- * Der ganze Titel muss vorkommen, und alles Übrige im Namen muss sich erklären lassen (Interpret, Instrument, Datum ...).
+ * Der Titel muss vorkommen (ist er lang, darf ein Wort abweichen), und alles Übrige im Namen muss sich erklären lassen (Interpret, Instrument, Datum ...).
  * Entspricht src/namematch.cpp im Desktop-Programm, Änderungen gehören in beide.
  */
 class NameMatcher(title: String, artist: String) {
@@ -78,6 +78,11 @@ class NameMatcher(title: String, artist: String) {
         word == "teil" || (hasDigit(word) && !isYear(word) && word !in title.words && (i == 0 || !isNoise(rest[i - 1].text)))
     }
 
+    /** In einem langen Titel darf ein Wort anders lauten. Nummern und kurze Wörter unterscheiden Lieder und müssen stimmen. */
+    private fun isLoose(title: Title, found: String, wanted: String) =
+        title.words.size >= 5 && title.joined.length - wanted.length >= 12 && !title.ambiguous &&
+            listOf(found, wanted).all { it.length >= 3 && !hasDigit(it) && it != "teil" }
+
     private fun scoreTitle(title: Title, words: List<Word>): Int {
         var best = 0
         for (begin in words.indices) {
@@ -86,14 +91,19 @@ class NameMatcher(title: String, artist: String) {
             var end = begin
             while (end < words.size && joined.length < title.joined.length) joined.append(words[end++].text)
             var typo = false
+            var loose = false
             if (joined.toString() != title.joined) {
                 end = begin + title.words.size
                 if (end > words.size) continue
                 val wrong = title.words.indices.filter { words[begin + it].text != title.words[it] }
                 // Ein einzelnes Wort muss lang sein, sonst wird aus einem anderen Lied ein Tippfehler.
                 val length = if (title.words.size > 1) 6 else 10
-                if (wrong.size != 1 || !isTypo(words[begin + wrong[0]].text, title.words[wrong[0]], length)) continue
-                typo = true
+                if (wrong.size != 1) continue
+                val found = words[begin + wrong[0]].text
+                val wanted = title.words[wrong[0]]
+                typo = isTypo(found, wanted, length)
+                loose = !typo && isLoose(title, found, wanted)
+                if (!typo && !loose) continue
             }
 
             val before = words.subList(0, begin)
@@ -111,12 +121,12 @@ class NameMatcher(title: String, artist: String) {
             ) front = front.drop(1)
 
             val score = when {
-                explained(front, separated, artist) && explained(after, true, artist) -> 100
+                explained(front, separated, artist) && explained(after, true, artist) -> if (loose) 30 else 100
                 // Ein langer Titel samt Interpret ist auch dann eindeutig, wenn Unbekanntes dabeisteht. Nur Nummern dürfen es nicht sein.
-                artist && !typo && title.words.size >= 3 && title.joined.length >= 12 && !hasNumber(before, title) && !hasNumber(after, title) -> 50
+                artist && !typo && !loose && title.words.size >= 3 && title.joined.length >= 12 && !hasNumber(before, title) && !hasNumber(after, title) -> 50
                 else -> continue
             }
-            best = max(best, score + (if (artist) 20 else 0) + (if (typo) 0 else 10))
+            best = max(best, score + (if (artist) 20 else 0) + (if (typo || loose) 0 else 10))
         }
         return best
     }

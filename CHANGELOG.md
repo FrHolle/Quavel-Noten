@@ -1,5 +1,9 @@
 # Changelog
 
+## Unveröffentlicht
+
+- Vorschläge finden Noten auch dann, wenn in einem langen Titel ein Wort anders lautet
+
 ## Android 0.6.1
 
 - Erste Fassung der App für Android-Telefone und -Tablets, auf dem Stand von Quavel Noten 0.6.1
@@ -8,6 +12,7 @@
 - Online-Suche mit Vorschau und Übernehmen in den Notenordner
 - Helles und dunkles Design, dunkle Notenblätter
 - Merkt sich Noten und Seite, wenn Android die App im Hintergrund beendet
+- Notenordner in Cloud-Apps werden erneut eingelesen, solange Dateien nachkommen
 - Läuft ohne Google-Dienste und mit wenigen Bibliotheken
 
 ## 0.6.1 (27.12.2026)

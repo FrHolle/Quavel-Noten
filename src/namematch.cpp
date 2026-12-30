@@ -236,19 +236,23 @@ int NameMatcher::ScoreTitle(const Title &title, const QList<Word> &words) const 
     qsizetype end = begin;
     while (end < words.count() && joined.length() < title.joined.length()) joined += words.at(end++).text;
     bool typo = false;
+    bool loose = false;
     if (joined != title.joined) {
       end = begin + title.words.count();
       if (end > words.count()) continue;
-      int typos = 0;
-      bool same = true;
-      for (qsizetype i = 0; i < title.words.count() && same; ++i) {
-        const QString &word = words.at(begin + i).text;
-        if (word == title.words.at(i)) continue;
-        // Ein einzelnes Wort muss lang sein, sonst wird aus einem anderen Lied ein Tippfehler.
-        same = ++typos == 1 && IsTypo(word, title.words.at(i), title.words.count() > 1 ? 6 : 10);
+      QList<qsizetype> wrong;
+      for (qsizetype i = 0; i < title.words.count(); ++i) {
+        if (words.at(begin + i).text != title.words.at(i)) wrong << i;
       }
-      if (!same) continue;
-      typo = true;
+      if (wrong.count() != 1) continue;
+      const QString &found = words.at(begin + wrong.constFirst()).text;
+      const QString &wanted = title.words.at(wrong.constFirst());
+      // Ein einzelnes Wort muss lang sein, sonst wird aus einem anderen Lied ein Tippfehler.
+      typo = IsTypo(found, wanted, title.words.count() > 1 ? 6 : 10);
+      // In einem langen Titel darf ein Wort anders lauten. Nummern und kurze Wörter unterscheiden Lieder und müssen stimmen.
+      const auto may_differ = [](const QString &word) { return word.length() >= 3 && !HasDigit(word) && word != QLatin1String("teil"); };
+      loose = !typo && !title.ambiguous && title.words.count() >= 5 && title.joined.length() - wanted.length() >= 12 && may_differ(found) && may_differ(wanted);
+      if (!typo && !loose) continue;
     }
 
     const QList<Word> before = words.mid(0, begin);
@@ -295,11 +299,11 @@ int NameMatcher::ScoreTitle(const Title &title, const QList<Word> &words) const 
       return false;
     };
     int score = 0;
-    if (explained(front, separated) && explained(after, true)) score = 100;
+    if (explained(front, separated) && explained(after, true)) score = loose ? 30 : 100;
     // Ein langer Titel samt Interpret ist auch dann eindeutig, wenn Unbekanntes dabeisteht. Nur Nummern dürfen es nicht sein.
-    else if (artist && !typo && title.words.count() >= 3 && title.joined.length() >= 12 && !has_number(before) && !has_number(after)) score = 50;
+    else if (artist && !typo && !loose && title.words.count() >= 3 && title.joined.length() >= 12 && !has_number(before) && !has_number(after)) score = 50;
     if (score == 0) continue;
-    best = std::max(best, score + (artist ? 20 : 0) + (typo ? 0 : 10));
+    best = std::max(best, score + (artist ? 20 : 0) + (typo || loose ? 0 : 10));
   }
   return best;
 

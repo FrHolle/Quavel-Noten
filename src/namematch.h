@@ -7,10 +7,13 @@
 #include <QStringList>
 
 // Vergleicht Notendateinamen ungefähr mit einem Lied. Im Zweifel lieber kein Treffer als falsche Noten:
-// Der ganze Titel muss vorkommen, und alles Übrige im Namen muss sich erklären lassen (Interpret, Instrument, Datum ...).
+// Der Titel muss vorkommen (ist er lang, darf ein Wort abweichen), und alles Übrige im Namen muss sich erklären lassen (Interpret, Instrument, Datum ...).
 class NameMatcher {
  public:
   NameMatcher(const QString &title, const QString &artist);
+
+  // Ab hier stimmt der ganze Titel, bis auf Tippfehler.
+  static constexpr int kWholeTitle = 80;
 
   // 0 heißt kein Treffer, sonst gilt: je höher, desto besser.
   int Score(const QString &file_name) const;

@@ -16,6 +16,7 @@ import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import quavel.noten.ui.PageViewState
@@ -64,6 +65,7 @@ class NotenModel(app: Application) : AndroidViewModel(app) {
     private var folder: List<SheetFile>? = null
     private var folderLost = false
     private var folderTime = 0L
+    private var folderLoading = false
     private var folderJob: Job? = null
     private var searchJob: Job? = null
     private var openJob: Job? = null
@@ -138,7 +140,7 @@ class NotenModel(app: Application) : AndroidViewModel(app) {
             player.link == Link.MISSING -> Notice.NO_PLAYER
             track.isEmpty -> if (player.link == Link.CONNECTED) Notice.NO_TRACK else Notice.WAITING
             sheets.isNotEmpty() -> Notice.NONE
-            searchJob?.isActive == true || folderJob?.isActive == true && folder == null -> Notice.SEARCHING
+            searchJob?.isActive == true || folderJob?.isActive == true && (folder == null || folderLoading) -> Notice.SEARCHING
             folderLost -> Notice.FOLDER_LOST
             hasAssignment -> Notice.MISSING_FILE
             else -> Notice.NOTHING
@@ -149,10 +151,17 @@ class NotenModel(app: Application) : AndroidViewModel(app) {
         folderJob?.cancel()
         val dir = sheetDir
         folderJob = viewModelScope.launch {
-            val list = dir?.let { files.list(Uri.parse(it)) }
-            folderLost = dir != null && list == null
-            folder = list
-            folderTime = System.nanoTime()
+            // Cloud-Apps liefern zuerst, was sie schon kennen, und holen den Rest nach. Bis dahin gilt das Vorhandene.
+            for (wait in FOLDER_WAITS_MS) {
+                delay(wait)
+                val list = dir?.let { files.list(Uri.parse(it)) }
+                folderLost = dir != null && list == null
+                folder = list?.files
+                folderTime = System.nanoTime()
+                folderLoading = list?.loading == true
+                if (!folderLoading) break
+                search()
+            }
             folderJob = null
             search()
         }
@@ -476,5 +485,6 @@ class NotenModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val FOLDER_AGE_NS = 10_000_000_000L
+        val FOLDER_WAITS_MS = longArrayOf(0, 1_500, 3_000, 6_000, 12_000)
     }
 }

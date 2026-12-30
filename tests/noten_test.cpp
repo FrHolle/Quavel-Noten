@@ -188,6 +188,13 @@ class NotenTest : public QObject {
     row("Boote auf dem Wasser", "Die Seebären", "Seebären - Boote auf dem Wasser und zurück 2", false);
     row("Living", "", "Easy Living", false);
     row("Der Seemann", "", "Seemann Noten", false);
+    // In langen Titeln darf ein Wort abweichen
+    row("Boote auf dem weiten Wasser", "Die Seebären", "Boote auf dem weiten Note Noten", true);
+    row("Boote auf dem weiten Wasser", "", "Boote auf dem weiten Meer Klavier", true);
+    row("Boote auf dem Wasser", "", "Boote auf dem Meer Noten", false);
+    row("Boote auf dem weiten Wasser", "", "Boote auf dem Weg Heim", false);
+    row("Boote auf dem weiten Wasser", "", "Boote auf dem weiten Meer Ahoi", false);
+    row("Boote auf dem weiten Wasser 2", "", "Boote auf dem weiten Wasser 3", false);
     // Kurze und allgemeine Titel nur mit Interpret
     row("Intro", "Die Seebären", "Intro Noten", false);
     row("Intro", "Die Seebären", "Seebären - Intro Noten", true);

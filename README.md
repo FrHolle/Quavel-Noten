@@ -30,6 +30,7 @@ Passt ein Name nur ungefähr, zeigt das Programm die Datei als **Vorschlag** mit
 „Passt, fest zuordnen“ verknüpft sie dauerhaft mit dem Lied. An den Dateien selbst ändert sich nichts.
 Erlaubt sind Zusätze wie Interpret, Instrument, „Noten“, „Sheet Music“, Tonart, Datum oder `(1)`,
 Umlaute als ae/oe/ue und ein einzelner Tippfehler in längeren Wörtern.
+Bei Titeln ab fünf Wörtern darf außerdem ein Wort ganz anders lauten, solange alles Übrige passt.
 Steht etwas Unbekanntes im Namen oder weicht eine Nummer ab, gibt es in der Regel keinen Vorschlag.
 Kurze und allgemeine Titel wie „Intro“ werden nur zusammen mit dem Interpreten vorgeschlagen.
 
@@ -105,6 +106,7 @@ So geht es los:
 3. Steht „Vorschlag“ über den Noten, ordnet „Passt“ sie dem Lied fest zu. Gibt es mehrere, zeigt „1 von 2“ die Auswahl.
 
 - **Noten finden:** Notenordner mit Unterordnern, feste Zuordnungen, genaue Treffer und Vorschläge wie am Rechner.
+  Der Notenordner kann auch in einer Cloud-App liegen. Holt sie Dateien erst nach, liest Quavel Noten den Ordner einige Male neu ein.
   Den Ordner des Liedes kennt die App nicht, dort sucht sie deshalb nicht.
 - **Zuordnungen** gelten für Interpret und Titel, nicht für den Speicherort.
 - **Steuern:** Abspielen, Pause und 5 Sekunden zurück wirken in Quavel. „Abspielen“ startet auch ein beendetes Quavel.

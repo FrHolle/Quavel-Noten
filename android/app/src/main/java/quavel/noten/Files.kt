@@ -65,6 +65,9 @@ fun shortName(name: String): String {
     return singleLine(name, 200) + if (suffix.isEmpty()) "" else "." + singleLine(suffix, 20)
 }
 
+/** Inhalt des Notenordners. [loading]: Der Anbieter, etwa eine Cloud-App, holt noch Dateien nach. */
+class Folder(val files: List<SheetFile>, val loading: Boolean)
+
 /** Zugriff auf Dateien und Ordner, die der Nutzer im Auswahlfenster von Android freigegeben hat. */
 class Files(private val context: Context) {
     private val resolver: ContentResolver get() = context.contentResolver
@@ -73,7 +76,7 @@ class Files(private val context: Context) {
     private val maxFiles = 50_000
 
     /** Alle Noten im Ordner mit Unterordnern. Null, wenn der Ordner nicht mehr erreichbar ist. */
-    suspend fun list(tree: Uri): List<SheetFile>? = withContext(Dispatchers.IO) {
+    suspend fun list(tree: Uri): Folder? = withContext(Dispatchers.IO) {
         val root = try {
             DocumentsContract.getTreeDocumentId(tree)
         } catch (_: IllegalArgumentException) {
@@ -83,6 +86,7 @@ class Files(private val context: Context) {
         val dirs = ArrayDeque(listOf(root))
         val seen = hashSetOf(root)
         var count = 0
+        var loading = false
         while (dirs.isNotEmpty() && count < maxFiles) {
             ensureActive()
             val dir = dirs.removeFirst()
@@ -90,6 +94,7 @@ class Files(private val context: Context) {
             val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
             val ok = try {
                 resolver.query(children, columns, null, null, null)?.use { cursor ->
+                    if (cursor.extras?.getBoolean(DocumentsContract.EXTRA_LOADING) == true) loading = true
                     while (cursor.moveToNext() && ++count <= maxFiles) {
                         val id = cursor.getString(0) ?: continue
                         if (cursor.getString(2) == Document.MIME_TYPE_DIR) {
@@ -106,7 +111,7 @@ class Files(private val context: Context) {
             }
             if (!ok && dir == root) return@withContext null
         }
-        files
+        Folder(files, loading)
     }
 
     /** Null, wenn es die Datei nicht mehr gibt oder der Zugriff fehlt. */

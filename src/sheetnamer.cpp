@@ -156,7 +156,7 @@ struct SheetNamer::Entry {
 SheetNamer::SheetNamer(const QList<Song> &songs) {
   for (const Song &song : songs) {
     // Ein Lied, das wie sein Interpret heißt, würde jedes Blatt dieses Interpreten "bestätigen".
-    if (NameMatcher(song.title, QString()).Score(song.artist) > 0) continue;
+    if (NameMatcher(song.title, QString()).Score(song.artist) >= NameMatcher::kWholeTitle) continue;
     entries_ << Entry{song, NameMatcher(song.title, song.artist)};
   }
 }
@@ -220,7 +220,8 @@ NameProposal SheetNamer::FromLines(const QList<Line> &lines, const std::function
     for (qsizetype i = 0; i < lines.count(); ++i) {
       int score = entry.matcher.Score(single.at(i));
       if (i < pairs.count()) score = std::max(score, entry.matcher.Score(pairs.at(i)));
-      if (score == 0) continue;
+      // Ein nur ähnlicher Titel genügt nicht, um eine Datei umzubenennen.
+      if (score < NameMatcher::kWholeTitle) continue;
       // Weiter oben ist wahrscheinlicher, bei Gleichstand der längere Titel.
       score = score * 100 - static_cast<int>(i) * 500 + static_cast<int>(std::min<qsizetype>(entry.song.title.length(), 99));
       if (score > best_score) {
