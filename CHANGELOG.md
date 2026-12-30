@@ -2,12 +2,14 @@
 
 ## Unveröffentlicht
 
-- Vorschläge finden Noten auch dann, wenn in einem langen Titel ein Wort anders lautet
+- Vorschläge finden Noten auch dann, wenn in einem langen Titel ein Wort anders lautet (Linux und Android)
 
 ## Android 0.6.1
 
 - Erste Fassung der App für Android-Telefone und -Tablets, auf dem Stand von Quavel Noten 0.6.1
 - Zeigt die Noten zum laufenden Lied der Quavel-App, mit Notenordner, Zuordnungen und Vorschlägen
+- Abspielen, Pause und 5 Sekunden zurück steuern die Quavel-App, „Abspielen“ startet sie bei Bedarf
+- Einzelne Noten und Tabs lassen sich unabhängig vom Lied öffnen, PDF auch aus anderen Apps
 - Zwei Seiten nebeneinander auf Tablets im Querformat, Vergrößern, Vollbild und Blättern mit Notenpedal
 - Online-Suche mit Vorschau und Übernehmen in den Notenordner
 - Helles und dunkles Design, dunkle Notenblätter
