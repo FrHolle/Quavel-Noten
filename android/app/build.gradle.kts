@@ -12,14 +12,14 @@ android {
         // Wie die Quavel-App
         minSdk = 30
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.6.1"
+        versionCode = 5
+        versionName = "0.6.2"
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Vorerst der Testschlüssel des Rechners, nicht zum Veröffentlichen gedacht.
+            // Zunächst der Testschlüssel, die fertige APK wird danach mit dem eigenen Schlüssel neu signiert.
             signingConfig = signingConfigs.getByName("debug")
         }
     }

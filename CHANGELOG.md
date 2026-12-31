@@ -2,7 +2,12 @@
 
 ## Unveröffentlicht
 
-- Vorschläge finden Noten auch dann, wenn in einem langen Titel ein Wort anders lautet (Linux und Android)
+- Vorschläge finden Noten auch dann, wenn in einem langen Titel ein Wort anders lautet (Linux)
+
+## Android 0.6.2 (31.12.2026)
+
+- Funktioniert mit Quavel für Android ab 0.11.3 (neue App-Kennung) und weiterhin mit früheren Fassungen
+- Vorschläge finden Noten auch dann, wenn in einem langen Titel ein Wort anders lautet
 
 ## Android 0.6.1
 

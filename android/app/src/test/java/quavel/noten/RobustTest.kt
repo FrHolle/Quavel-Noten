@@ -2,6 +2,7 @@
 
 package quavel.noten
 
+import android.content.ComponentName
 import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.PlaybackState
@@ -16,6 +17,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import quavel.noten.ui.NotenTheme
 import quavel.noten.ui.OnlineActions
@@ -96,6 +98,17 @@ class RobustTest {
         link.connect()
         link.release()
         assertEquals(Link.MISSING, link.state.value.link)
+    }
+
+    /** Beide App-Kennungen von Quavel werden gefunden, die aktuelle geht vor. */
+    @Test
+    fun playerIds() {
+        val packages = RuntimeEnvironment.getApplication().packageManager
+        assertEquals(null, PlayerLink.service(packages))
+        for (id in listOf("strawberrytag.android", "quavel.android")) {
+            shadowOf(packages).addServiceIfNotPresent(ComponentName(id, "strawberrytag.android.playback.PlaybackService"))
+            assertEquals(id, PlayerLink.service(packages)?.packageName)
+        }
     }
 
     @Test

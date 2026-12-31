@@ -44,10 +44,8 @@ class PlayerLink(private val context: Context) {
 
     fun connect() {
         if (browser != null) return
-        val service = ComponentName(QUAVEL, "$QUAVEL.playback.PlaybackService")
-        try {
-            context.packageManager.getServiceInfo(service, 0)
-        } catch (_: PackageManager.NameNotFoundException) {
+        val service = service(context.packageManager)
+        if (service == null) {
             flow.value = PlayerState(Link.MISSING)
             return
         }
@@ -113,8 +111,22 @@ class PlayerLink(private val context: Context) {
     }
 
     companion object {
-        const val QUAVEL = "strawberrytag.android"
+        /** App-Kennungen von Quavel, die aktuelle zuerst. Die zweite galt bis 0.11.2. */
+        val QUAVEL = listOf("quavel.android", "strawberrytag.android")
+
+        /** Die Klasse heißt unter beiden Kennungen gleich. */
+        const val SERVICE = "strawberrytag.android.playback.PlaybackService"
         const val REWIND_S = 5
+
+        /** Der Player der installierten Quavel-App. Sind beide installiert, gilt die aktuelle. */
+        fun service(packages: PackageManager): ComponentName? = QUAVEL.map { ComponentName(it, SERVICE) }.firstOrNull {
+            try {
+                packages.getServiceInfo(it, 0)
+                true
+            } catch (_: PackageManager.NameNotFoundException) {
+                false
+            }
+        }
 
         fun track(meta: MediaMetadata): Track {
             fun text(key: String) = meta.getText(key)?.let { singleLine(it.toString(), MAX_NAME) }.orEmpty()

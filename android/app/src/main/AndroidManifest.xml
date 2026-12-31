@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <queries>
+        <package android:name="quavel.android" />
+        <!-- Quavel bis 0.11.2. -->
         <package android:name="strawberrytag.android" />
     </queries>
 

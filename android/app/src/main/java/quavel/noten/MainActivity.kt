@@ -187,7 +187,7 @@ class MainActivity : ComponentActivity() {
                 external = ::openExternal,
                 chooseDir = { chooseDir.launch(model.sheetDir?.let(Uri::parse)) }, forgetDir = { model.chooseSheetDir(null) },
                 online = { model.online.begin(); online = true },
-                openQuavel = { packageManager.getLaunchIntentForPackage(PlayerLink.QUAVEL)?.let(::start) },
+                openQuavel = { PlayerLink.service(packageManager)?.let { packageManager.getLaunchIntentForPackage(it.packageName) }?.let(::start) },
                 darkPages = model::changeDarkPages, theme = model::changeTheme, fullScreen = { fullScreen = it }, about = { about = true },
                 pageFailed = model::pageFailed,
             )
