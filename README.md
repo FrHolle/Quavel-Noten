@@ -96,7 +96,7 @@ Sehr große oder extrem schmale Seiten werden verkleinert dargestellt.
 Die App liegt im Ordner `android/` und läuft ab Android 11. Sie verbindet sich mit der Quavel-App auf demselben Gerät
 und braucht keine Berechtigung für Dateien oder Musik: Gelesen wird nur, was du im Auswahlfenster von Android freigibst.
 Google-Dienste sind nicht nötig, und außer AndroidX und Kotlin enthält sie keine weiteren Bibliotheken.
-Die APK gibt es [zum Herunterladen](https://github.com/FrHolle/Quavel-Noten/releases/tag/android-v0.6.2), die App lässt sich auch [selbst bauen](#android-app-bauen).
+Die APK gibt es [zum Herunterladen](https://github.com/FrHolle/Quavel-Noten/releases/tag/android-v0.6.3), die App lässt sich auch [selbst bauen](#android-app-bauen).
 
 So geht es los:
 
