@@ -3,6 +3,7 @@
 ## Unveröffentlicht
 
 - Vorschläge finden Noten auch dann, wenn in einem langen Titel ein Wort anders lautet (Linux)
+- Verbesserungen bei der Stabilität
 
 ## Android 0.6.2 (31.12.2026)
 

@@ -133,7 +133,20 @@ object OnlineSearch {
         null
     }
 
-    private val CELL = Regex("<td[^>]*>(.*?)</td>", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+    /** Inhalt der Tabellenzellen, in einem Durchgang gelesen. */
+    private fun cells(table: String): List<String> {
+        val cells = mutableListOf<String>()
+        var next = 0
+        while (true) {
+            val tag = table.indexOf("<td", next, ignoreCase = true)
+            val start = if (tag < 0) -1 else table.indexOf('>', tag)
+            val end = if (start < 0) -1 else table.indexOf("</td>", start, ignoreCase = true)
+            if (end < 0) return cells
+            cells += table.substring(start + 1, end)
+            next = end + 5
+        }
+    }
+
     private val LINK = Regex("href=\"([^\"]+)\"", RegexOption.IGNORE_CASE)
 
     private fun parseMutopia(html: String): List<OnlineHit>? {
@@ -143,7 +156,7 @@ object OnlineSearch {
         for (part in html.split("result-table", limit = MAX_TABLES + 1).drop(1).take(MAX_TABLES)) {
             if (hits.size >= MAX_HITS) break
             val table = part.take(MAX_TABLE).substringBefore("</table>")
-            val cells = CELL.findAll(table).map { it.groupValues[1] }.toList()
+            val cells = cells(table)
             if (cells.size < 12) continue
             val opus = plainText(cells[2])
             val title = plainText(cells[0]) + if (opus.isEmpty()) "" else ", $opus"

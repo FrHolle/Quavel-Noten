@@ -8,6 +8,7 @@
 #include <vector>
 
 #include <QFile>
+#include <QFileInfo>
 #include <QImageReader>
 #include <QPainter>
 
@@ -37,6 +38,8 @@ QByteArray ImageFormat(const QByteArray &start) {
 
 QImage ReadPage(const QString &path, const int width) {
 
+  // Nur gewöhnliche Dateien
+  if (!QFileInfo(path).isFile()) return QImage();
   QFile file(path);
   if (!file.open(QIODevice::ReadOnly)) return QImage();
   const QByteArray format = ImageFormat(file.peek(12));

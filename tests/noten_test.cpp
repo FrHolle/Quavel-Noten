@@ -6,6 +6,7 @@
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QLabel>
 #include <QPainter>
@@ -279,6 +280,16 @@ class NotenTest : public QObject {
     }
     QVERIFY(DrawTextPage(pages, -1, 800).isNull());
     QVERIFY(DrawTextPage(pages, 99, 800).isNull());
+  }
+
+  void LongNames() {
+    QElapsedTimer timer;
+    timer.start();
+    const QString text = QStringLiteral("ab ").repeated(300000);
+    const NameMatcher matcher(text, text);
+    QVERIFY(matcher.Score(QStringLiteral("anderes Lied")) == 0);
+    QVERIFY(NameMatcher(QStringLiteral("Greensleeves"), text).Score(QStringLiteral("Greensleeves")) > 0);
+    QVERIFY2(timer.elapsed() < 2000, qPrintable(QString::number(timer.elapsed())));
   }
 
   // Eine einzelne Datei bleibt beim Liedwechsel stehen, danach geht es beim laufenden Lied weiter.

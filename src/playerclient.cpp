@@ -13,6 +13,8 @@ namespace {
 const QString kService = QStringLiteral("org.mpris.MediaPlayer2.strawberry");
 const QString kPath = QStringLiteral("/org/mpris/MediaPlayer2");
 const QString kPlayer = QStringLiteral("org.mpris.MediaPlayer2.Player");
+// Mehr passt weder in die Anzeige noch in einen Dateinamen.
+constexpr int kMaxText = 300;
 const QString kProperties = QStringLiteral("org.freedesktop.DBus.Properties");
 }  // namespace
 
@@ -77,8 +79,8 @@ void PlayerClient::Apply(const QVariantMap &properties) {
   const QVariantMap metadata = qdbus_cast<QVariantMap>(properties.value(QStringLiteral("Metadata")));
   Track track;
   track.url = QUrl(metadata.value(QStringLiteral("xesam:url")).toString());
-  track.title = metadata.value(QStringLiteral("xesam:title")).toString();
-  track.artist = metadata.value(QStringLiteral("xesam:artist")).toStringList().join(QStringLiteral(", "));
+  track.title = metadata.value(QStringLiteral("xesam:title")).toString().left(kMaxText);
+  track.artist = metadata.value(QStringLiteral("xesam:artist")).toStringList().join(QStringLiteral(", ")).left(kMaxText);
 
   // Der Player meldet dieselben Daten mehrfach, zum Beispiel sobald das Cover geladen ist.
   if (track == track_) return;

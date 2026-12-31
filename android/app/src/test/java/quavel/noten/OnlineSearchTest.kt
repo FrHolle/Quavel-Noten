@@ -54,6 +54,11 @@ class OnlineSearchTest {
         }
     }
 
+    @Test(timeout = 5_000)
+    fun manyOpenCells() {
+        for (cell in listOf("<td>", "<td")) assertTrue(OnlineSearch.parse(OnlineSource.MUTOPIA, "outer-table" + ("result-table" + cell.repeat(2000)).repeat(200))!!.isEmpty())
+    }
+
     @Test(timeout = 20_000)
     fun oversized() {
         OnlineSearch.parse(OnlineSource.MUTOPIA, "outer-table" + ("result-table" + "<td>".repeat(5000)).repeat(200))

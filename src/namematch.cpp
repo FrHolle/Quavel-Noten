@@ -185,7 +185,12 @@ QString WithoutSuffix(QString title) {
 
 }  // namespace
 
-NameMatcher::NameMatcher(const QString &title, const QString &artist) {
+NameMatcher::NameMatcher(const QString &full_title, const QString &full_artist) {
+
+  // Dateinamen sind kürzer, mehr Text kann nichts beitragen.
+  constexpr int kMaxLength = 300;
+  const QString title = full_title.left(kMaxLength);
+  const QString artist = full_artist.left(kMaxLength);
 
   const auto add = [this](const QStringList &words) {
     if (words.isEmpty()) return;
