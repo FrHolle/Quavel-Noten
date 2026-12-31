@@ -96,7 +96,7 @@ Sehr große oder extrem schmale Seiten werden verkleinert dargestellt.
 Die App liegt im Ordner `android/` und läuft ab Android 11. Sie verbindet sich mit der Quavel-App auf demselben Gerät
 und braucht keine Berechtigung für Dateien oder Musik: Gelesen wird nur, was du im Auswahlfenster von Android freigibst.
 Google-Dienste sind nicht nötig, und außer AndroidX und Kotlin enthält sie keine weiteren Bibliotheken.
-Eine fertige APK gibt es noch nicht zum Herunterladen, die App wird vorerst [selbst gebaut](#android-app-bauen).
+Die APK gibt es [zum Herunterladen](https://github.com/FrHolle/Quavel-Noten/releases/tag/android-v0.6.2), die App lässt sich auch [selbst bauen](#android-app-bauen).
 
 So geht es los:
 
@@ -124,8 +124,6 @@ So geht es los:
 Bauen mit JDK 17 und dem Android SDK, die Tests brauchen kein Gerät:
 
     cd android && ./gradlew testDebugUnitTest assembleRelease
-
-Der Release-Build ist vorerst mit dem Android-Testschlüssel des eigenen Rechners signiert.
 
 ## Herunterladen
 
