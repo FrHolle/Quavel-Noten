@@ -1,8 +1,12 @@
 # Changelog
 
-## Unveröffentlicht
+## 0.6.2 (31.12.2026)
 
-- Vorschläge finden Noten auch dann, wenn in einem langen Titel ein Wort anders lautet (Linux)
+- Vorschläge finden Noten auch dann, wenn in einem langen Titel ein Wort anders lautet
+- Verbesserungen bei der Stabilität
+
+## Android 0.6.3 (31.12.2026)
+
 - Verbesserungen bei der Stabilität
 
 ## Android 0.6.2 (31.12.2026)

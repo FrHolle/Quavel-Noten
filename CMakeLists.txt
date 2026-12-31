@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(quavel-noten VERSION 0.6.1 LANGUAGES CXX)
+project(quavel-noten VERSION 0.6.2 LANGUAGES CXX)
 
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
